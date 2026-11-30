@@ -1,0 +1,98 @@
+# Emotion Buddy — instructions for Claude Code
+
+Android app (Expo SDK 58 + Supabase) that helps parents prepare autistic children (≈4–10 y) for daily
+routines and new situations: picture schedules, AI task breakdown, AI social stories — **AI drafts,
+the parent approves**. Student project, CO3043, 3 people, 8 weeks, 3 MVP phases (GĐ1–GĐ3).
+
+@AGENTS.md
+
+## Source of truth
+
+1. `docs/report/report_mobile_2.pdf` (text: `report_mobile_2.txt`) — the team's final report. **It wins** when it
+   disagrees with anything else. Cite sections as "report §4.6.2".
+2. `docs/spec/*.md` — the earlier design docs (00–05, tech-stack, CONTEXT). More detail on prompts (03),
+   UI tokens/screens (04) and test cases T-01…T-37 (05).
+3. Mockups: Claude Design canvas "Emotion Buddy — Mockup GĐ1" (19 screens, linked in docs/spec/CONTEXT.md).
+
+Where the report changed the earlier docs (already implemented here):
+- Flag severities are `info | warn | block`; `block` cannot be acknowledged (THREAT_OR_PUNISH is block — confirm with team).
+- Approval and account deletion go through Edge Functions `approve-content`, `delete-account`.
+- `revision` on schedules/tasks/stories; errors `CONFLICT`, `REVIEW_REQUIRED`, `SAVE_FAILED` added.
+- Sync = full snapshot per child (`get_child_content`), not incremental; 6 SQLite tables (report Bảng 46).
+- LLM: adapter with **`mock` as default** and `groq` behind config. **No Gemini** (its terms exclude apps
+  used by under-18s) and **no automatic provider fallback**. Don't add either.
+
+## Commands
+
+```bash
+npm run typecheck      # tsc, strict + noUncheckedIndexedAccess
+npm run lint           # expo lint (eslint-config-expo, React Compiler rules)
+npm test               # jest-expo: domain rules, approval, mock LLM, secure storage
+npm run test:db        # migrations + seed + RLS/RPC smoke test on PGlite (no Docker)
+npm run check          # all of the above — run before saying a task is done
+npx expo export --platform android   # bundle check (needs .env.local)
+cd supabase/functions/<fn> && npx deno@2 check index.ts            # Edge Function types
+cd supabase/functions/_shared && npx deno@2 test --allow-env ai.test.ts
+supabase start && supabase db reset    # real local stack (Docker) — the authoritative DB test
+```
+
+## Layout
+
+```
+src/app/(auth)        P0 sign-in/up, P1 consent
+src/app/(parent)      tabs: index=P2 Hôm nay, library=P3, journal=P4, settings=P5;
+                      task/[id]=P7, child/[id]=P12, schedule/[id]=P6, observation/[id]=P10,
+                      story/new=P8*, story/[id]=P9*, week=P11*          (* = GĐ2 placeholder with TODO)
+src/app/(child)       index=C1, schedule=C2, task/[id]=C3; stories/story/checkin/calm/game = GĐ2–3 placeholders
+src/components        ui.tsx (parent primitives), child/ (ChildFrame, ParentGate, Praise, Bear, ProgressDots),
+                      review.tsx (AiLabel, FlagNotice, SelfCheck, FeedbackLink), IconPicker, AppIcon
+src/lib               supabase.ts, secureStorage.ts, errors.ts, db/ (SQLite + OfflineStore),
+                      sync/syncEngine.ts, reminders.ts, account.ts, device.ts (uuid, TTS)
+src/repositories      children, content (schedules/tasks/stories), ai
+src/stores            session, childMode (persisted in expo-sqlite kv-store)
+src/theme/tokens.ts   all colors/type/spacing — no raw hex in screens
+src/config/features.ts  per-phase switches; C1 hides tiles of disabled features
+supabase/migrations   schema (17 tables), RLS, RPCs
+supabase/functions    breakdown-task, generate-story, summarize-week, approve-content, delete-account
+supabase/functions/_shared/domain   PURE TS shared by app (alias @shared/*) and Deno: types, constants,
+                      schemas (Zod 4), rules.ts, approval.ts, icons.ts, dates.ts, mockLlm.ts
+```
+
+## Rules that must not break
+
+- **Child Mode never touches the network** and never shows drafts. It reads `OfflineStore` only.
+  Completion writes go through `recordProgressAndEnqueue` (progress + outbox in one transaction).
+- **Content writes go through RPCs/Edge Functions**, never `update tasks set status=…` from the client.
+  RLS deliberately has no INSERT/UPDATE policies on content tables.
+- Approval logic lives in `@shared/approval.ts` and runs **both** in the UI and in `approve-content`.
+  Change it in one place.
+- AI requests: reserve quota once, at most ONE automatic retry, refund on failure, never auto-retry from
+  the client (`queryClient` mutations have `retry: 0`).
+- Shared domain files import with explicit `.ts` extensions and only `zod` — they must stay Deno-compatible
+  (no React Native, no `process`, no path aliases).
+- RPC errors are `RAISE 'CODE: message'` with CODE from `ApiErrorCode`; map with `fromPostgrest` / `fromDbError`.
+- Sensory rules (report §5.6.2): nothing plays by itself (TTS only on tap), no flashing, no timers/scores,
+  fixed ChildFrame layout (primary button dimmed, never hidden), child touch targets ≥ 64 dp, parent ≥ 48 dp.
+- Selected state = `selected` token (soft fill + 2 dp primary border). Solid primary is only for the main action.
+- Privacy: no camera/mic/location (blocked in app.json), no real names to the LLM, summarize-week sends no
+  nickname. Never log request bodies in Edge Functions.
+- Vietnamese UI copy: short, concrete, no medical/diagnostic terms; parent errors say what to do.
+- Expo APIs change every SDK: check `https://docs.expo.dev/versions/v58.0.0/` before using one (see AGENTS.md).
+  `npx expo install` needs api.expo.dev; if blocked, take versions from `node_modules/expo/bundledNativeModules.json`.
+
+## State of the code (handoff, 2026-11-30)
+
+Done and verified (typecheck, lint, 26 Jest, 3 Deno tests, 27 SQL checks, Android bundle):
+- Backend: full schema/RLS/RPCs, seed (demo@emotionbuddy.test / demo123456), all 5 Edge Functions.
+- GĐ1 app: auth + consent, P2, P3, P5, P6, P7 (AI + manual + approval), P12, P10 (offline), C1–C3,
+  ParentGate, Praise, SQLite + SyncEngine + reminders service.
+
+Not verified yet: running on a device/emulator, `supabase db reset` on the real stack, Groq output quality.
+
+Next (in order — see docs/spec/05 §2.3):
+1. Run on Android emulator against `supabase start`; fix runtime issues; walk T-01…T-15.
+2. P8/P9 + C4/C5 (stories) — backend, rules and approval are ready; flip `FEATURES.stories`.
+3. P11 week + summary card (react-native-gifted-charts per report Bảng 59).
+4. Drag-and-drop in P6 (react-native-draggable-flatlist), bottom sheets (@gorhom/bottom-sheet).
+5. GĐ3: C6/C7/C8, PDF export (expo-print + expo-sharing), Lottie bear.
+6. Replace emoji icon placeholders with the licensed set (icons.ts keys stay the same).
