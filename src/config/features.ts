@@ -13,5 +13,5 @@ export const FEATURES = {
   checkin: true,
   calm: true,
   game: true,
-  pdf: false,
+  pdf: true,
 } as const;

@@ -7,6 +7,8 @@ import type { ContentStatus } from '@shared/types.ts';
 import { ScheduleRepository, StoryRepository, TaskRepository } from '@/repositories/content';
 import { useChildren } from '@/hooks/useChildren';
 import { ChildSwitcher } from '@/components/ChildSwitcher';
+import { ExportSheet } from '@/components/ExportSheet';
+import { FEATURES } from '@/config/features';
 import { Button, Card, Empty, Screen, Segmented, T } from '@/components/ui';
 import { colors, radius, space } from '@/theme/tokens';
 
@@ -60,6 +62,7 @@ function Row({
 
 export default function Library() {
   const [tab, setTab] = useState<Tab>('tasks');
+  const [exporting, setExporting] = useState(false);
   const { children, selected } = useChildren();
   const cid = selected?.id;
   const tasks = useQuery({
@@ -79,7 +82,15 @@ export default function Library() {
   });
 
   return (
-    <Screen title="Thư viện" back={false}>
+    <Screen
+      title="Thư viện"
+      back={false}
+      right={
+        FEATURES.pdf && selected ? (
+          <Button label="Xuất PDF" variant="ghost" onPress={() => setExporting(true)} />
+        ) : undefined
+      }
+    >
       <ChildSwitcher items={children} selectedId={cid ?? null} />
       <Segmented
         label="Loại"
@@ -159,6 +170,13 @@ export default function Library() {
             <Empty text="Chưa có lịch mẫu. Lưu một lịch thành mẫu để dùng lại." />
           )}
         </>
+      )}
+      {FEATURES.pdf && selected && exporting && (
+        <ExportSheet
+          child={selected}
+          initialKind={tab === 'tasks' ? 'task' : tab === 'stories' ? 'story' : 'schedule'}
+          onClose={() => setExporting(false)}
+        />
       )}
     </Screen>
   );

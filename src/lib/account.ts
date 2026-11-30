@@ -9,6 +9,7 @@ import { cancelAll } from '@/lib/reminders';
 import { syncNow } from '@/lib/sync/syncEngine';
 import { useChildMode } from '@/stores/childMode';
 import { fromFunctions } from '@/lib/errors';
+import { clearExports } from '@/lib/pdf/exporter';
 
 export async function pendingCount(accountId: string): Promise<number> {
   return (await new OfflineStore(accountId).pending()).length;
@@ -24,6 +25,7 @@ export async function syncBeforeSignOut(accountId: string): Promise<number> {
 export async function signOutAndWipe(accountId: string): Promise<void> {
   await cancelAll(accountId);
   await wipeAccount(accountId);
+  clearExports();
   useChildMode.getState().reset();
   await supabase.auth.signOut();
 }
@@ -42,6 +44,7 @@ export async function deleteAccount(
   if (error) throw await fromFunctions(error);
   await cancelAll(accountId);
   await wipeAccount(accountId);
+  clearExports();
   useChildMode.getState().reset();
   await supabase.auth.signOut({ scope: 'local' });
 }

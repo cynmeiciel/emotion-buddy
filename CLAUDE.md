@@ -46,11 +46,12 @@ src/app/(parent)      tabs: index=P2 Hôm nay, library=P3, journal=P4, settings=
 src/app/(child)       index=C1, schedule=C2, task/[id]=C3, stories=C4, story/[id]=C5, checkin=C6, calm=C7, game=C8
 src/components        ui.tsx (parent primitives), child/ (ChildFrame, ParentGate, Praise, Bear, ProgressDots, QuietActions, EmotionFace),
                       calm/ (Breathe, Bubbles, SoundButton),
-                      review.tsx (AiLabel, FlagNotice, SelfCheck, FeedbackLink), IconPicker (bottom sheet), AppIcon,
+                      review.tsx (AiLabel, FlagNotice, SelfCheck, FeedbackLink), IconPicker + ExportSheet (bottom sheets), AppIcon,
                       SortableList (the only importer of react-native-draggable-flatlist),
                       story/ (StoryPageView, QuestionChoices — shared by C5 and P9 preview; ReminderSection),
                       week/ (WeekBarChart on react-native-gifted-charts, SummaryCard)
-src/lib               supabase.ts, secureStorage.ts, errors.ts, db/ (SQLite + OfflineStore), stories.ts + week.ts + feelings.ts + order.ts + calmSounds.ts (pure),
+src/lib               supabase.ts, secureStorage.ts, errors.ts, db/ (SQLite + OfflineStore), stories.ts + week.ts + feelings.ts + order.ts + calmSounds.ts + observations.ts (pure),
+                      pdf/ (templates.ts pure HTML, build.ts journal loader, exporter.ts print/share/cleanup),
                       sync/syncEngine.ts, reminders.ts, account.ts, device.ts (uuid, TTS)
 src/repositories      children, content (schedules/tasks/stories), ai, week
 src/stores            session, childMode (persisted in expo-sqlite kv-store)
@@ -86,7 +87,7 @@ supabase/functions/_shared/domain   PURE TS shared by app (alias @shared/*) and 
 
 ## State of the code (handoff, 2026-11-30)
 
-Done and verified (typecheck, lint, 46 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
+Done and verified (typecheck, lint, 52 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
 `supabase db reset` on the real local stack):
 - Backend: full schema/RLS/RPCs, seed (demo@emotionbuddy.test / demo123456), all 5 Edge Functions.
 - GĐ1 app: auth + consent, P2, P3, P5, P6, P7 (AI + manual + approval), P12, P10 (offline), C1–C3,
@@ -108,6 +109,12 @@ Done and verified (typecheck, lint, 46 Jest, 3 Deno tests, 27 SQL checks, Androi
   P12 has the check-in switch + options (Chips with ✓), breath rhythm and calm sound.
   assets/sounds/soft-noise.wav is procedural (scripts/gen-soft-noise.py) — no licence question.
   record_checkin smoke-tested on the local stack (ACK, idempotent retry, CONFLICT on other value).
+- PDF export (FEATURES.pdf = true): ExportSheet from P3 header and P4; approved schedules/tasks/
+  stories and/or the journal by week (1/2/4), AI summary only if ticked (labelled reference-only),
+  AI content labelled "AI soạn, phụ huynh đã duyệt", nickname only, no nickname in the file name.
+  Xem trước = system print preview; Chia sẻ = expo-print → cache/exports → share sheet; old exports
+  deleted on the next export and on sign-out/account deletion. Templates checked by rendering seed
+  data through headless Chromium (Vietnamese + emoji OK); not yet printed by Android's WebView.
 - P6 drag-and-drop: hold the grip to reorder (SortableList inside SortableScroll), TalkBack Lên/Xuống
   actions on the grip; IconPicker is a @gorhom/bottom-sheet modal (Back closes it, 04 A7), same props.
   reanimated/worklets pinned to the SDK versions (4.7.1 / 0.13.0) — a caret let npm pull 4.8.
@@ -124,6 +131,5 @@ word lists (sync 03 §3.4) and/or make mockLlm refuse on threat words.
 Next (in order — see docs/spec/05 §2.3):
 1. Run on Android emulator against `supabase start`; fix runtime issues; walk T-01…T-15.
 2. Optional: reuse SortableList for steps in P7 and pages in P9 (04 §3.3 "giữ-kéo"); they still use buttons.
-3. GĐ3: PDF export (ExportSheet, expo-print + expo-sharing); Lottie bear once the team has an
-   animation with a clear licence (Bear.tsx is the only place to change).
+3. Lottie bear once the team has an animation with a clear licence (Bear.tsx is the only place).
 4. Replace emoji icon placeholders with the licensed set (icons.ts keys stay the same).
