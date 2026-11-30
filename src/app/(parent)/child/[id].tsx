@@ -10,7 +10,10 @@ import { useSession } from '@/stores/session';
 import { useChildMode } from '@/stores/childMode';
 import { syncNow } from '@/lib/sync/syncEngine';
 import { errorText } from '@/lib/errors';
-import { Banner, Button, Field, Screen, Segmented, T } from '@/components/ui';
+import { Banner, Button, Chips, Field, Screen, Segmented, T } from '@/components/ui';
+import { FEATURES } from '@/config/features';
+import { CALM_SOUNDS } from '@/lib/calmSounds';
+import { BREATH_SECONDS, FEELINGS } from '@/lib/feelings';
 import { colors, space } from '@/theme/tokens';
 
 const DEFAULTS: ChildInput = {
@@ -23,7 +26,9 @@ const DEFAULTS: ChildInput = {
   font_scale: 1,
   tts_rate: 0.9,
   checkin_enabled: false,
-  breath_seconds: 4,
+  checkin_options: FEELINGS.map((f) => f.key),
+  breath_seconds: BREATH_SECONDS.default,
+  calm_sound: null,
 };
 
 export default function ChildProfile() {
@@ -73,6 +78,8 @@ function ChildEditor({ id, initial }: { id: string; initial: ChildInput }) {
 
   const set = <K extends keyof ChildInput>(k: K, v: ChildInput[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
+  const options = form.checkin_options ?? [];
+  const noCheckinOption = !!form.checkin_enabled && options.length === 0;
   const years = Array.from({ length: 7 }, (_, i) => new Date().getFullYear() - 10 + i);
 
   return (
@@ -154,15 +161,64 @@ function ChildEditor({ id, initial }: { id: string; initial: ChildInput }) {
             label: r === 0.7 ? 'Chậm' : r === 1.1 ? 'Nhanh' : String(r),
           }))}
         />
-        {/* GĐ3: check-in options, breath rhythm, calm sound (FR-33, FR-43) */}
+        {FEATURES.checkin && (
+          <>
+            <Segmented
+              label="Ô “Con thấy thế nào” ở màn hình của bé"
+              value={form.checkin_enabled ? 'on' : 'off'}
+              onChange={(v) => set('checkin_enabled', v === 'on')}
+              options={[
+                { value: 'off', label: 'Tắt' },
+                { value: 'on', label: 'Bật' },
+              ]}
+            />
+            {form.checkin_enabled && (
+              <Chips
+                label="Các hình bé được chọn"
+                values={options}
+                onToggle={(k) =>
+                  set(
+                    'checkin_options',
+                    options.includes(k) ? options.filter((o) => o !== k) : [...options, k],
+                  )
+                }
+                options={FEELINGS.map((f) => ({ value: f.key, label: f.label }))}
+              />
+            )}
+          </>
+        )}
+        {FEATURES.calm && (
+          <>
+            <Segmented
+              label="Nhịp thở cùng gấu (giây hít vào, giây thở ra)"
+              value={form.breath_seconds ?? BREATH_SECONDS.default}
+              onChange={(v) => set('breath_seconds', v)}
+              options={[3, 4, 5, 6].map((n) => ({ value: n, label: `${n} giây` }))}
+            />
+            <Segmented
+              label="Âm thanh nền ở góc bình tĩnh (chỉ phát khi bé chạm)"
+              value={form.calm_sound ?? ''}
+              onChange={(v) => set('calm_sound', v || null)}
+              options={[
+                { value: '', label: 'Không dùng' },
+                ...CALM_SOUNDS.map((c) => ({ value: c.key as string, label: c.label })),
+              ]}
+            />
+          </>
+        )}
       </View>
 
+      {noCheckinOption && (
+        <T v="small" color={colors.muted}>
+          Chọn ít nhất một hình cho “Con thấy thế nào”, hoặc tắt ô này.
+        </T>
+      )}
       {err && <Banner tone="warn">{err}</Banner>}
       <Button
         label="Lưu"
         onPress={() => save.mutate()}
         loading={save.isPending}
-        disabled={!form.nickname.trim()}
+        disabled={!form.nickname.trim() || noCheckinOption}
       />
     </Screen>
   );

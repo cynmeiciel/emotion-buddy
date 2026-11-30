@@ -4,7 +4,7 @@
 // viewed + answers with attempts) through the outbox — no network here. No swipe, no autoplay.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import type { Child, Story } from '@shared/types.ts';
 import type { OfflineStore } from '@/lib/db/offlineStore';
 import { useChildContent } from '@/hooks/useChildContent';
@@ -20,6 +20,7 @@ import {
 import { ChildFrame } from '@/components/child/ChildFrame';
 import { Praise, praiseText } from '@/components/child/Praise';
 import { ProgressDots } from '@/components/child/ProgressDots';
+import { QuietActions } from '@/components/child/QuietActions';
 import { QuestionChoices } from '@/components/story/QuestionChoices';
 import { StoryPageView } from '@/components/story/StoryPageView';
 import { childType, colors, radius, space, touch } from '@/theme/tokens';
@@ -133,14 +134,7 @@ function StoryReader({ child, store, story }: { child: Child; store: OfflineStor
             fontScale={scale}
             onTap={(o) => updateAnswer(tapOption(answer!, o, question!.correct_index))}
           />
-          <View style={s.quiet}>
-            <Pressable accessibilityRole="button" onPress={onSkip} style={s.quietBtn}>
-              <Text style={[childType('childLabel', scale), { color: colors.muted }]}>Bỏ qua</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => void finish()} style={s.quietBtn}>
-              <Text style={[childType('childLabel', scale), { color: colors.muted }]}>Dừng</Text>
-            </Pressable>
-          </View>
+          <QuietActions fontScale={scale} onSkip={onSkip} onStop={() => void finish()} />
         </>
       )}
       <Praise
@@ -166,16 +160,5 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  quiet: { flexDirection: 'row', gap: space.lg },
-  quietBtn: {
-    minWidth: 120,
-    minHeight: touch.childMin,
-    borderRadius: radius.lg,
-    borderWidth: 2,
-    borderColor: colors.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space.lg,
   },
 });

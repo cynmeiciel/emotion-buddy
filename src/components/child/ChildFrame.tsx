@@ -29,6 +29,7 @@ export function ChildFrame({
   showHome = true,
   speakText,
   leftExtra,
+  speakerSlot,
   primary,
   children,
 }: {
@@ -38,6 +39,8 @@ export function ChildFrame({
   speakText?: string | null;
   /** C5 only: [Back] sits left of the speaker. */
   leftExtra?: ReactNode;
+  /** C7 only: replaces the speaker in the same 80 dp slot (background sound, report §5.3.1). */
+  speakerSlot?: ReactNode;
   primary?: PrimaryAction;
   children: ReactNode;
 }) {
@@ -84,18 +87,20 @@ export function ChildFrame({
       {primary && (
         <View style={s.bottom}>
           {leftExtra}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Nghe"
-            accessibilityState={{ disabled: !canSpeak }}
-            onPress={() =>
-              canSpeak &&
-              speak(speakText!, { rate: Number(child.tts_rate), sound: child.sound_level })
-            }
-            style={[s.speaker, !canSpeak && { opacity: 0.4 }]}
-          >
-            <SpeakerIcon />
-          </Pressable>
+          {speakerSlot ?? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Nghe"
+              accessibilityState={{ disabled: !canSpeak }}
+              onPress={() =>
+                canSpeak &&
+                speak(speakText!, { rate: Number(child.tts_rate), sound: child.sound_level })
+              }
+              style={[s.speaker, !canSpeak && { opacity: 0.4 }]}
+            >
+              <SpeakerIcon />
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={primary.label}
@@ -178,6 +183,16 @@ function PrimaryIcon({ kind, color }: { kind: 'check' | 'next' | 'play'; color: 
   );
 }
 
+/** Same box as the speaker, for a `speakerSlot`. */
+export const speakerBox = {
+  width: touch.childPrimary,
+  height: touch.childPrimary,
+  borderRadius: radius.lg,
+  backgroundColor: colors.primarySoft,
+  alignItems: 'center' as const,
+  justifyContent: 'center' as const,
+};
+
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   top: {
@@ -219,14 +234,7 @@ const s = StyleSheet.create({
     paddingBottom: space.xl,
     paddingTop: space.sm,
   },
-  speaker: {
-    width: touch.childPrimary,
-    height: touch.childPrimary,
-    borderRadius: radius.lg,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  speaker: speakerBox,
   primary: {
     flex: 1,
     height: touch.childPrimary,

@@ -10,8 +10,8 @@ export const FEATURES = {
   journal: true, // quick observation works offline already
   week: true,
   // GĐ3
-  checkin: false,
-  calm: false,
-  game: false,
+  checkin: true,
+  calm: true,
+  game: true,
   pdf: false,
 } as const;

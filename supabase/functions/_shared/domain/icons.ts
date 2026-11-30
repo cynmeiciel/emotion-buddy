@@ -115,6 +115,7 @@ export const ICONS: readonly IconDef[] = [
   I('tired', 'mệt', 'body', '🥱', ['buon ngu']),
   I('hungry', 'đói', 'body', '🍽️'),
   I('hurt', 'đau', 'body', '🤕'),
+  I('unknown', 'không biết', 'feelings', '🤷', ['khong ro']),
   // places
   I('home', 'nhà', 'places', '🏠'),
   I('park', 'công viên', 'places', '🌳'),
@@ -138,6 +139,7 @@ export const ICONS: readonly IconDef[] = [
   I('open_mouth', 'há miệng', 'actions', '😮'),
   I('listen', 'lắng nghe', 'actions', '👂', ['nghe']),
   I('breathe', 'hít thở', 'actions', '🌬️', ['tho']),
+  I('bubbles', 'bong bóng', 'actions', '🫧', ['bong bong']),
   I('wave', 'vẫy tay', 'actions', '👋', ['chao']),
   // people
   I('mom', 'mẹ', 'people', '👩'),

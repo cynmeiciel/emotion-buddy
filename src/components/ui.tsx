@@ -228,6 +228,46 @@ export function Segmented<V extends string | number>({
   );
 }
 
+/** Multi-select chips: selected token + ✓ (04 §5.1 "chọn nhiều ... thêm dấu ✓"). */
+export function Chips<V extends string>({
+  options,
+  values,
+  onToggle,
+  label,
+}: {
+  options: { value: V; label: string }[];
+  values: readonly V[];
+  onToggle: (v: V) => void;
+  label: string;
+}) {
+  return (
+    <View style={{ gap: space.xs }}>
+      <T v="small" color={colors.muted}>
+        {label}
+      </T>
+      <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+        {options.map((o) => {
+          const on = values.includes(o.value);
+          return (
+            <Pressable
+              key={o.value}
+              accessibilityRole="checkbox"
+              accessibilityLabel={o.label}
+              accessibilityState={{ checked: on }}
+              onPress={() => onToggle(o.value)}
+              style={[s.option, on && selected]}
+            >
+              <T v="small" style={on ? { fontFamily: type.h2.fontFamily } : undefined}>
+                {on ? `✓ ${o.label}` : o.label}
+              </T>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 export function Banner({ tone, children }: { tone: 'warn' | 'info'; children: ReactNode }) {
   return (
     <View style={[s.banner, { backgroundColor: tone === 'warn' ? colors.warnBg : colors.infoBg }]}>
