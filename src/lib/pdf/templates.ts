@@ -28,7 +28,7 @@ export const esc = (s: string | null | undefined): string =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 
-/** Icon cell: the drawn SVG inline when it exists, else the emoji placeholder. */
+/** Icon cell: the drawn SVG inline (emoji only as a fallback for an unknown key). */
 export function iconHtml(key: string, size = 40): string {
   const icon = getIcon(key);
   const svg = iconSvg(icon.key, size);

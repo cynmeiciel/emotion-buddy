@@ -51,6 +51,9 @@ export const art = {
   bear: colors.bear,
   bearMuzzle: '#F3E1C8',
   blush: '#EBB3A6',
+  hair: '#6B4F3A',
+  hairGrey: '#CFCAC2',
+  wood: '#D9AE78',
 } as const;
 
 export const fonts = {

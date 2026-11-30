@@ -87,7 +87,7 @@ supabase/functions/_shared/domain   PURE TS shared by app (alias @shared/*) and 
 
 ## State of the code (handoff, 2026-11-30)
 
-Done and verified (typecheck, lint, 57 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
+Done and verified (typecheck, lint, 58 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
 `supabase db reset` on the real local stack):
 - Backend: full schema/RLS/RPCs, seed (demo@emotionbuddy.test / demo123456), all 5 Edge Functions.
 - GĐ1 app: auth + consent, P2, P3, P5, P6, P7 (AI + manual + approval), P12, P10 (offline), C1–C3,
@@ -120,7 +120,7 @@ Done and verified (typecheck, lint, 57 Jest, 3 Deno tests, 27 SQL checks, Androi
   client-key array (applyKeyOrder) so `dirty` stays a content diff; IconPicker is a @gorhom/bottom-sheet modal (Back closes it, 04 A7), same props.
   reanimated/worklets pinned to the SDK versions (4.7.1 / 0.13.0) — a caret let npm pull 4.8.
 
-Not verified yet: running on a device/emulator (all screens incl. P8/P9/C4/C5), notifications on a real
+Not verified yet: the drawn icons/bear on a real screen; running on a device/emulator (all screens incl. P8/P9/C4/C5), notifications on a real
 device, Groq output quality. Drag-and-drop and the sheet are only typechecked/bundled:
 draggable-flatlist 4.0.3 (last release 2025-05) predates gesture-handler 3; if dragging fails on a
 device, swap the library inside SortableList.tsx only (react-native-reorderable-list is maintained).
@@ -132,6 +132,5 @@ word lists (sync 03 §3.4) and/or make mockLlm refuse on threat words.
 Next (in order — see docs/spec/05 §2.3):
 1. Run on Android emulator against `supabase start`; fix runtime issues; walk T-01…T-15.
 2. Lottie bear once the team has an animation with a clear licence (Bear.tsx is the only place).
-3. Icons: the team reviews the drawn sample (14 icons + 3 bear poses in src/lib/iconArt.ts, preview
-   page shared with the team); then draw the remaining catalog keys to the style guide in that file.
-   Keys without art still show the emoji; icons.ts keys never change.
+3. Team review of the drawn icon set (all 76 catalog keys + 3 bear poses, src/lib/iconArt.ts); redraw
+   any icon the team finds unclear, to the style guide in that file. icons.ts keys never change.

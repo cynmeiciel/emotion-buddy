@@ -1,9 +1,8 @@
 /**
  * Icon catalog: the ONLY keys the LLM may pick (FR-10, FR-54, D8).
  *
- * `glyph` is a temporary emoji placeholder so screens render today.
- * TODO(team): replace with the licensed set (ARASAAC is CC BY-NC-SA — confirm terms first, report §6.1.4)
- * by adding assets under assets/icons/<key>.png and mapping them in src/components/AppIcon.tsx.
+ * The pictures are drawn in src/lib/iconArt.ts (team-made, one SVG per key; a test requires every
+ * key here to have one). `glyph` is only a fallback for an unknown key and the LLM prompt hint.
  * Keys must stay stable: they are stored in the database.
  */
 

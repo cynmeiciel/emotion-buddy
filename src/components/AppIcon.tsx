@@ -1,6 +1,6 @@
 /**
- * Renders a catalog icon by key: the drawn SVG from src/lib/iconArt.ts when it exists, otherwise the
- * emoji placeholder (keys never change — they are stored in the database).
+ * Renders a catalog icon by key with the drawn SVG from src/lib/iconArt.ts (every catalog key has
+ * one); the emoji glyph is only a fallback. Keys never change — they are stored in the database.
  */
 import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';

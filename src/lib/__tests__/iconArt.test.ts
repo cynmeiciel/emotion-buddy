@@ -14,7 +14,10 @@ describe('drawn icon set', () => {
     for (const p of ['idle', 'hello', 'praise'] as const)
       expect(bearSvg(p)).not.toMatch(/undefined|NaN/);
   });
-  it('returns null for keys not drawn yet, so the emoji placeholder is used', () => {
-    expect(iconSvg('placeholder')).toBeNull();
+  it('draws every catalog key, so a new icon cannot ship as an emoji by accident', () => {
+    expect([...ICON_KEYS].filter((k) => !DRAWN_ICON_KEYS.includes(k))).toEqual([]);
+  });
+  it('returns null for an unknown key (AppIcon then falls back to the emoji)', () => {
+    expect(iconSvg('not_a_key')).toBeNull();
   });
 });
