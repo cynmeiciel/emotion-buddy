@@ -51,6 +51,7 @@ src/components        ui.tsx (parent primitives), child/ (ChildFrame, ParentGate
                       story/ (StoryPageView, QuestionChoices — shared by C5 and P9 preview; ReminderSection),
                       week/ (WeekBarChart on react-native-gifted-charts, SummaryCard)
 src/lib               supabase.ts, secureStorage.ts, errors.ts, db/ (SQLite + OfflineStore), stories.ts + week.ts + feelings.ts + order.ts + calmSounds.ts + observations.ts (pure),
+                      iconArt.ts (all icons + bear as SVG) + bearLottie.ts (bear animations, pure),
                       pdf/ (templates.ts pure HTML, build.ts journal loader, exporter.ts print/share/cleanup),
                       sync/syncEngine.ts, reminders.ts, account.ts, device.ts (uuid, TTS)
 src/repositories      children, content (schedules/tasks/stories), ai, week
@@ -87,7 +88,7 @@ supabase/functions/_shared/domain   PURE TS shared by app (alias @shared/*) and 
 
 ## State of the code (handoff, 2026-11-30)
 
-Done and verified (typecheck, lint, 58 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
+Done and verified (typecheck, lint, 66 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
 `supabase db reset` on the real local stack):
 - Backend: full schema/RLS/RPCs, seed (demo@emotionbuddy.test / demo123456), all 5 Edge Functions.
 - GĐ1 app: auth + consent, P2, P3, P5, P6, P7 (AI + manual + approval), P12, P10 (offline), C1–C3,
@@ -115,6 +116,9 @@ Done and verified (typecheck, lint, 58 Jest, 3 Deno tests, 27 SQL checks, Androi
   Xem trước = system print preview; Chia sẻ = expo-print → cache/exports → share sheet; old exports
   deleted on the next export and on sign-out/account deletion. Templates checked by rendering seed
   data through headless Chromium (Vietnamese + emoji OK); not yet printed by Android's WebView.
+- Bear: drawn SVG poses idle/hello/praise; team-made Lottie built from the same geometry
+  (bearLottie.ts) plays once per motion_level (off static, reduced praise only, normal hello+praise),
+  ends on the static pose; checked frame by frame with lottie-web. Breathing stays in Reanimated.
 - Drag-and-drop in P6 (items), P7 (steps) and P9 (pages): hold the grip to reorder (SortableList
   inside SortableScroll), TalkBack Lên/Xuống actions on the grip; rows without ids keep a parallel
   client-key array (applyKeyOrder) so `dirty` stays a content diff; IconPicker is a @gorhom/bottom-sheet modal (Back closes it, 04 A7), same props.
@@ -125,12 +129,12 @@ device, Groq output quality. Drag-and-drop and the sheet are only typechecked/bu
 draggable-flatlist 4.0.3 (last release 2025-05) predates gesture-handler 3; if dragging fails on a
 device, swap the library inside SortableList.tsx only (react-native-reorderable-list is maintained).
 
-Known gap: T-18 fails with the `mock` provider — an unsafe request ("doạ để bé sợ…") is accepted with no
-flags and uses quota (mock never refuses; WORDS.threat/scary lack "doạ"/"sợ"). Team decision: extend the
-word lists (sync 03 §3.4) and/or make mockLlm refuse on threat words.
+T-18 (unsafe request): `unsafeRequest` in rules.ts (WORDS.harmfulRequest, narrower than `threat`) stops
+the request in P7/P8 at the input and in breakdown-task/generate-story before quota is reserved; mock
+refuses on the same list; "doạ"/"dọa" added to `threat`; matching is NFC-normalised. Smoke-tested on
+the local stack (INVALID_INPUT, no quota, nothing saved; an everyday request still costs 1). 03 §3.4 synced.
 
 Next (in order — see docs/spec/05 §2.3):
 1. Run on Android emulator against `supabase start`; fix runtime issues; walk T-01…T-15.
-2. Lottie bear once the team has an animation with a clear licence (Bear.tsx is the only place).
-3. Team review of the drawn icon set (all 76 catalog keys + 3 bear poses, src/lib/iconArt.ts); redraw
-   any icon the team finds unclear, to the style guide in that file. icons.ts keys never change.
+2. New icons: draw them in src/lib/iconArt.ts to its style guide (set approved by the team on
+   2026-11-30); a test fails if a catalog key has no drawing. icons.ts keys never change.

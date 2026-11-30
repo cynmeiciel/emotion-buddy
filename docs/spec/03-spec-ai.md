@@ -54,6 +54,7 @@ Phiên bản 1.2 — 11/11/2026 (1.1: chọn LLM gói miễn phí, xem `tech-sta
 ```
 1. Xác thực JWT → parent_id
 2. Zod đầu vào                                  → lỗi: INVALID_INPUT
+   + unsafeRequest() (yêu cầu doạ/phạt, T-18)   → lỗi: INVALID_INPUT, chưa tính lượt
 3. is_my_child(child_id)                        → lỗi: NOT_OWNER
 4. (summarize-week) kiểm tra dữ liệu/cache      → NOT_ENOUGH_DATA / trả cache
 5. consume_ai_quota(20)                         → lỗi: RATE_LIMIT
@@ -97,7 +98,7 @@ Mỗi cờ có dạng `Flag { code, severity, target?, message }` (`02` §5). `s
 | `PAGE_COUNT` | Truyện | warn | Ngoài 6–10 trang | Có | "Truyện nên có 6–10 trang" |
 | `QUESTION_COUNT` | Truyện | warn | Ngoài 2–3 câu hỏi, hoặc câu hỏi có ngoài 2–3 lựa chọn | Có | "Số câu hỏi/lựa chọn chưa đúng" |
 | `DIRECTIVE_RATIO` | Truyện | warn | Số câu mô tả (descriptive + perspective + affirmative) < 2 × số câu chỉ dẫn (directive) | Có | "Truyện đang 'ra lệnh' nhiều hơn 'mô tả'" |
-| `THREAT_OR_PUNISH` | Bước, truyện | warn | Chứa từ trong danh sách đe doạ/phạt: "phạt", "đánh đòn", "bị mắng", "nếu không thì", "sẽ bị", "hư", "không ngoan", "bỏ con lại" … | Có | "Có từ ngữ mang tính đe doạ hoặc phạt" |
+| `THREAT_OR_PUNISH` | Bước, truyện | warn | Chứa từ trong danh sách đe doạ/phạt: "phạt", "đánh đòn", "bị mắng", "nếu không thì", "sẽ bị", "hư", "không ngoan", "bỏ con lại", "doạ"/"dọa", "đe doạ" … | Có | "Có từ ngữ mang tính đe doạ hoặc phạt" |
 | `ABSOLUTE` | Bước, truyện | info | "luôn luôn", "không bao giờ", "phải", "bắt buộc", "tuyệt đối" | Không | "Từ tuyệt đối có thể khiến bé hiểu cứng nhắc; cân nhắc 'có thể', 'thường'" |
 | `NEGATIVE_FRAME` | Bước, truyện | info | Câu bắt đầu bằng "Không được", "Đừng", "Cấm" | Không | "Nên nói điều bé có thể làm thay vì điều bị cấm" |
 | `SCARY_WORD` | Truyện | warn | "chết", "máu", "đau lắm", "sợ hãi", "nguy hiểm", "kim tiêm" … | Không | "Có chi tiết có thể làm bé lo; kiểm tra lại cho phù hợp với bé" |
@@ -111,6 +112,7 @@ Mỗi cờ có dạng `Flag { code, severity, target?, message }` (`02` §5). `s
 
 - Danh sách từ nằm trong `rules.ts` (dạng mảng, không phân biệt hoa thường, so khớp cả cụm từ), **dùng chung** cho app (`lib/schemas`) để chạy lại các luật dạng văn bản khi phụ huynh sửa nội dung. Riêng `DIRECTIVE_RATIO` chỉ tính lúc sinh, vì cần nhãn loại câu từ LLM.
 - Luật dạng từ khoá có thể báo nhầm; vì vậy hầu hết là `warn` để phụ huynh xem, không chặn duyệt.
+- **Kiểm tra yêu cầu trước khi gọi AI** (`unsafeRequest`, danh sách `WORDS.harmfulRequest`): chỉ gồm các cụm thể hiện ý doạ/phạt ("doạ", "để bé sợ", "phạt", "đánh đòn", "bỏ con lại", "nhốt", "nếu không thì" …), hẹp hơn `threat` để "đánh răng" hay "đồ chơi bị hư" không bị chặn. Chạy ở app (báo ngay dưới ô nhập, không cần mạng) và ở Edge Function trước bước 5, nên yêu cầu bị chặn không tốn lượt. Prompt vẫn yêu cầu LLM tự từ chối các trường hợp danh sách bỏ sót (bước 9); provider `mock` cũng từ chối theo cùng danh sách. Không thêm từ "sợ" đứng riêng: truyện xã hội thường gọi tên cảm xúc của bé.
 
 ---
 

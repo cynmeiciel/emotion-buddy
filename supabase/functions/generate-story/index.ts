@@ -6,7 +6,13 @@ import { adminClient, requireCaller, requireChild } from '../_shared/clients.ts'
 import { generateWithOneRetry, Quota, withQuota } from '../_shared/ai.ts';
 import { storySystem, storyUser } from '../_shared/prompts.ts';
 import { GenerateStoryInput, StoryOutRaw, type SentenceKind } from '../_shared/domain/schemas.ts';
-import { checkStory, normalizeIconKey, shouldRegenerate } from '../_shared/domain/rules.ts';
+import {
+  checkStory,
+  normalizeIconKey,
+  shouldRegenerate,
+  unsafeRequest,
+  UNSAFE_REQUEST_MESSAGE,
+} from '../_shared/domain/rules.ts';
 import { iconPromptLines } from '../_shared/domain/icons.ts';
 import { ageFromBirthYear } from '../_shared/domain/dates.ts';
 import { AI_TIMEOUT_MS, LIMITS } from '../_shared/domain/constants.ts';
@@ -31,6 +37,9 @@ serve(async (req) => {
       input.error.issues,
     );
   const { child_id, situation, target_behavior, place, story_id } = input.data;
+  // T-18: refuse frightening/punishing requests before any quota is reserved
+  if (unsafeRequest(situation, target_behavior, place))
+    throw new ApiFailure('INVALID_INPUT', UNSAFE_REQUEST_MESSAGE);
 
   const caller = await requireCaller(req);
   const child = await requireChild(caller, child_id);

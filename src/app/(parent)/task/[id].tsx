@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { aiDraftLabel, approvalHint, evaluateTaskApproval } from '@shared/approval.ts';
 import type { PromptLevel, Task } from '@shared/types.ts';
-import { flagKey as keyOf } from '@shared/rules.ts';
+import { flagKey as keyOf, UNSAFE_REQUEST_MESSAGE, unsafeRequest } from '@shared/rules.ts';
 import { TaskRepository } from '@/repositories/content';
 import { AiService } from '@/repositories/ai';
 import { useChildren } from '@/hooks/useChildren';
@@ -42,6 +42,8 @@ function NewTask() {
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const qc = useQueryClient();
+  // T-18: frightening/punishing requests are stopped here, before any AI call or save
+  const unsafe = unsafeRequest(title, note);
 
   const ai = useMutation({
     mutationFn: () =>
@@ -90,20 +92,21 @@ function NewTask() {
         placeholder="Ví dụ: bé chưa tự vặn được vòi"
         multiline
       />
+      {unsafe && <Banner tone="warn">{UNSAFE_REQUEST_MESSAGE}</Banner>}
       {ai.isPending && <Banner tone="info">AI đang soạn, khoảng 10–20 giây…</Banner>}
       {err && <Banner tone="warn">{err}</Banner>}
       <Button
         label="AI gợi ý bước"
         onPress={() => ai.mutate()}
         loading={ai.isPending}
-        disabled={!title.trim() || !selected}
+        disabled={!title.trim() || !selected || unsafe}
       />
       <Button
         label="Tự thêm bước"
         variant="secondary"
         onPress={() => manual.mutate()}
         loading={manual.isPending}
-        disabled={!title.trim() || !selected}
+        disabled={!title.trim() || !selected || unsafe}
       />
     </Screen>
   );

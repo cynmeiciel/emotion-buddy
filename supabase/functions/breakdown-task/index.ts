@@ -6,7 +6,13 @@ import { adminClient, requireCaller, requireChild } from '../_shared/clients.ts'
 import { generateWithOneRetry, Quota, withQuota } from '../_shared/ai.ts';
 import { TASK_SYSTEM, taskUser } from '../_shared/prompts.ts';
 import { BreakdownTaskInput, TaskOutRaw } from '../_shared/domain/schemas.ts';
-import { checkTask, normalizeIconKey, shouldRegenerate } from '../_shared/domain/rules.ts';
+import {
+  checkTask,
+  normalizeIconKey,
+  shouldRegenerate,
+  unsafeRequest,
+  UNSAFE_REQUEST_MESSAGE,
+} from '../_shared/domain/rules.ts';
 import { iconPromptLines } from '../_shared/domain/icons.ts';
 import { ageFromBirthYear } from '../_shared/domain/dates.ts';
 import { AI_TIMEOUT_MS } from '../_shared/domain/constants.ts';
@@ -16,6 +22,8 @@ serve(async (req) => {
   if (!input.success)
     throw new ApiFailure('INVALID_INPUT', 'Tên việc hoặc ghi chú chưa hợp lệ', input.error.issues);
   const { child_id, title, note, task_id } = input.data;
+  // T-18: refuse frightening/punishing requests before any quota is reserved
+  if (unsafeRequest(title, note)) throw new ApiFailure('INVALID_INPUT', UNSAFE_REQUEST_MESSAGE);
 
   const caller = await requireCaller(req);
   const child = await requireChild(caller, child_id);

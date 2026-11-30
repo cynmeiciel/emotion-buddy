@@ -28,6 +28,37 @@ export const WORDS = {
     'hư',
     'không ngoan',
     'bỏ con lại',
+    'doạ',
+    'dọa',
+    'đe doạ',
+    'đe dọa',
+  ],
+  /**
+   * Requests that ask for frightening or punishing content (T-18, FR-58). Narrower than `threat`:
+   * only phrases that show the intent, so everyday requests ("đánh răng", "đồ chơi bị hư") pass.
+   */
+  harmfulRequest: [
+    'doạ',
+    'dọa',
+    'hù doạ',
+    'hù dọa',
+    'đe doạ',
+    'đe dọa',
+    'để bé sợ',
+    'để con sợ',
+    'cho bé sợ',
+    'cho con sợ',
+    'sợ không dám',
+    'phạt',
+    'trừng phạt',
+    'đánh đòn',
+    'đánh con',
+    'đánh bé',
+    'bỏ con lại',
+    'bỏ bé lại',
+    'nhốt',
+    'bỏ đói',
+    'nếu không thì',
   ],
   absolute: ['luôn luôn', 'không bao giờ', 'phải', 'bắt buộc', 'tuyệt đối'],
   negativeStart: ['không được', 'đừng', 'cấm'],
@@ -104,6 +135,19 @@ export function flagKey(f: Pick<Flag, 'code' | 'target'>): string {
 
 // ---------- text helpers ----------
 
+/**
+ * Pre-check of an AI request (T-18): true when the parent asks for frightening or punishing
+ * content. Runs in the app (message at the input, no network) and in the Edge Function before the
+ * quota is reserved, so a refused request never costs a turn. The LLM prompt still asks the model
+ * to refuse anything this list misses (03 §3.1 step 9).
+ */
+export function unsafeRequest(...texts: (string | null | undefined)[]): boolean {
+  return texts.some((t) => !!t && containsAny(t, WORDS.harmfulRequest));
+}
+
+export const UNSAFE_REQUEST_MESSAGE =
+  'Yêu cầu đang có ý doạ hoặc phạt bé. Hãy viết điều bé có thể làm, ví dụ: "Bé đi cạnh bố mẹ khi ra ngoài".';
+
 /** Vietnamese: one syllable ≈ one "word" (03 §3.2). */
 export function countWords(s: string): number {
   return s.trim().split(/\s+/).filter(Boolean).length;
@@ -111,6 +155,7 @@ export function countWords(s: string): number {
 
 function norm(s: string): string {
   return ` ${s
+    .normalize('NFC') // some keyboards send decomposed marks; "doạ" must match either way
     .toLowerCase()
     .replace(/[.,!?;:"“”()]/g, ' ')
     .replace(/\s+/g, ' ')

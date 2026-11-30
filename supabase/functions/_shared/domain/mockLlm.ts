@@ -8,6 +8,7 @@
  */
 import { foldVi } from './icons.ts';
 import type { Pronoun } from './types.ts';
+import { unsafeRequest, UNSAFE_REQUEST_MESSAGE } from './rules.ts';
 
 export type MockContext =
   | { kind: 'task'; title: string; note?: string }
@@ -158,6 +159,15 @@ function mockSummary(ctx: Extract<MockContext, { kind: 'summary' }>) {
 }
 
 export function mockComplete(fn: Fn, ctx: MockContext, attempt: number): string {
+  // behave like the real model's refusal (03 §3.1 step 9) so the refund path is exercised too
+  const asked =
+    ctx.kind === 'task'
+      ? [ctx.title, ctx.note]
+      : ctx.kind === 'story'
+        ? [ctx.situation, ctx.target_behavior, ctx.place]
+        : [];
+  if (unsafeRequest(...asked))
+    return JSON.stringify({ refuse: true, reason: UNSAFE_REQUEST_MESSAGE });
   if (fn === 'breakdown-task' && ctx.kind === 'task') return JSON.stringify(mockTask(ctx, attempt));
   if (fn === 'generate-story' && ctx.kind === 'story') return JSON.stringify(mockStory(ctx));
   if (fn === 'summarize-week' && ctx.kind === 'summary') return JSON.stringify(mockSummary(ctx));
