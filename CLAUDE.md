@@ -45,7 +45,8 @@ src/app/(parent)      tabs: index=P2 Hôm nay, library=P3, journal=P4, settings=
                       story/new=P8, story/[id]=P9, week=P11
 src/app/(child)       index=C1, schedule=C2, task/[id]=C3, stories=C4, story/[id]=C5; checkin/calm/game = GĐ3 placeholders
 src/components        ui.tsx (parent primitives), child/ (ChildFrame, ParentGate, Praise, Bear, ProgressDots),
-                      review.tsx (AiLabel, FlagNotice, SelfCheck, FeedbackLink), IconPicker, AppIcon,
+                      review.tsx (AiLabel, FlagNotice, SelfCheck, FeedbackLink), IconPicker (bottom sheet), AppIcon,
+                      SortableList (the only importer of react-native-draggable-flatlist),
                       story/ (StoryPageView, QuestionChoices — shared by C5 and P9 preview; ReminderSection),
                       week/ (WeekBarChart on react-native-gifted-charts, SummaryCard)
 src/lib               supabase.ts, secureStorage.ts, errors.ts, db/ (SQLite + OfflineStore), stories.ts + week.ts (pure),
@@ -84,7 +85,7 @@ supabase/functions/_shared/domain   PURE TS shared by app (alias @shared/*) and 
 
 ## State of the code (handoff, 2026-11-30)
 
-Done and verified (typecheck, lint, 37 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
+Done and verified (typecheck, lint, 40 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
 `supabase db reset` on the real local stack):
 - Backend: full schema/RLS/RPCs, seed (demo@emotionbuddy.test / demo123456), all 5 Edge Functions.
 - GĐ1 app: auth + consent, P2, P3, P5, P6, P7 (AI + manual + approval), P12, P10 (offline), C1–C3,
@@ -98,8 +99,14 @@ Done and verified (typecheck, lint, 37 Jest, 3 Deno tests, 27 SQL checks, Androi
   the local stack (2 obs → NOT_ENOUGH_DATA, 3 → summary −1 quota, again → cached, no quota).
   expo-doctor 20/20 (expo-asset added: peer of expo-audio).
 
+- P6 drag-and-drop: hold the grip to reorder (SortableList inside SortableScroll), TalkBack Lên/Xuống
+  actions on the grip; IconPicker is a @gorhom/bottom-sheet modal (Back closes it, 04 A7), same props.
+  reanimated/worklets pinned to the SDK versions (4.7.1 / 0.13.0) — a caret let npm pull 4.8.
+
 Not verified yet: running on a device/emulator (all screens incl. P8/P9/C4/C5), notifications on a real
-device, Groq output quality.
+device, Groq output quality. Drag-and-drop and the sheet are only typechecked/bundled:
+draggable-flatlist 4.0.3 (last release 2025-05) predates gesture-handler 3; if dragging fails on a
+device, swap the library inside SortableList.tsx only (react-native-reorderable-list is maintained).
 
 Known gap: T-18 fails with the `mock` provider — an unsafe request ("doạ để bé sợ…") is accepted with no
 flags and uses quota (mock never refuses; WORDS.threat/scary lack "doạ"/"sợ"). Team decision: extend the
@@ -107,6 +114,6 @@ word lists (sync 03 §3.4) and/or make mockLlm refuse on threat words.
 
 Next (in order — see docs/spec/05 §2.3):
 1. Run on Android emulator against `supabase start`; fix runtime issues; walk T-01…T-15.
-2. Drag-and-drop in P6 (react-native-draggable-flatlist), bottom sheets (@gorhom/bottom-sheet).
+2. Optional: reuse SortableList for steps in P7 and pages in P9 (04 §3.3 "giữ-kéo"); they still use buttons.
 3. GĐ3: C6/C7/C8, PDF export (expo-print + expo-sharing), Lottie bear.
 4. Replace emoji icon placeholders with the licensed set (icons.ts keys stay the same).

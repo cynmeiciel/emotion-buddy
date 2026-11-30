@@ -306,3 +306,6 @@ const s = StyleSheet.create({
   },
   banner: { borderRadius: radius.md, padding: space.md },
 });
+
+/** Same look as Field's input, for inputs that must be another component (bottom sheet). */
+export const inputStyle = s.input;

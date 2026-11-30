@@ -1,5 +1,5 @@
 // P6 — Sửa lịch trình (US-02, FR-11, FR-12). 2–12 items: activity (icon + label) or an approved task.
-// TODO(SV2): drag-and-drop with react-native-draggable-flatlist (report Bảng 59); up/down buttons for now.
+// Hold the grip to drag an item (SortableList); TalkBack gets Lên/Xuống actions on the grip.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -13,10 +13,14 @@ import { syncNow } from '@/lib/sync/syncEngine';
 import { errorText } from '@/lib/errors';
 import { AppIcon } from '@/components/AppIcon';
 import { IconPicker } from '@/components/IconPicker';
+import { SortableList, SortableScroll } from '@/components/SortableList';
+import { uuid } from '@/lib/device';
 import { Banner, Button, Card, Field, Screen, T } from '@/components/ui';
 import { colors, space, type } from '@/theme/tokens';
 
 type Item = {
+  /** client-only key so a dragged row keeps its identity; not saved */
+  key: string;
   kind: ScheduleItemKind;
   icon_key: string;
   label: string;
@@ -78,6 +82,7 @@ function ScheduleEditor({
   const [title, setTitle] = useState(loaded?.title ?? 'Hôm nay');
   const [items, setItems] = useState<Item[]>(() =>
     (loaded?.items ?? []).map(({ kind, icon_key, label, task_id, at_time }) => ({
+      key: uuid(),
       kind,
       icon_key,
       label,
@@ -86,7 +91,7 @@ function ScheduleEditor({
     })),
   );
   const [asTemplate, setAsTemplate] = useState(loaded ? loaded.is_template : template === '1');
-  const [picker, setPicker] = useState<number | null>(null);
+  const [picker, setPicker] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const save = useMutation({
@@ -98,7 +103,7 @@ function ScheduleEditor({
         title,
         is_template: asTemplate,
         for_date: asTemplate ? null : (loaded?.for_date ?? date ?? null),
-        items: items.map(({ available: _a, ...it }) => it),
+        items: items.map(({ available: _a, key: _k, ...it }) => it),
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['schedule'] });
@@ -109,132 +114,141 @@ function ScheduleEditor({
     onError: (e) => setErr(errorText(e)),
   });
 
-  const move = (i: number, d: -1 | 1) => {
-    const j = i + d;
-    if (j < 0 || j >= items.length) return;
-    const next = [...items];
-    [next[i], next[j]] = [next[j]!, next[i]!];
-    setItems(next);
-  };
-  const set = (i: number, patch: Partial<Item>) =>
-    setItems(items.map((it, k) => (k === i ? { ...it, ...patch } : it)));
+  const set = (key: string, patch: Partial<Item>) =>
+    setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)));
   const countOk =
     items.length >= LIMITS.scheduleItems.min && items.length <= LIMITS.scheduleItems.max;
 
   return (
-    <Screen title={asTemplate ? 'Lịch mẫu' : 'Lịch trình'}>
-      <Field label="Tên lịch" value={title} onChangeText={setTitle} maxLength={60} />
-      {items.map((it, i) => (
-        <Card key={i} style={{ gap: space.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Đổi hình"
-              onPress={() => it.kind === 'activity' && setPicker(i)}
-            >
-              <AppIcon iconKey={it.icon_key} size={52} />
-            </Pressable>
-            {it.kind === 'activity' ? (
-              <TextInput
-                accessibilityLabel="Nhãn hoạt động"
-                value={it.label}
-                onChangeText={(label) => set(i, { label })}
-                maxLength={40}
-                style={{ flex: 1, ...type.body, color: colors.ink, minHeight: 48 }}
-                placeholder="Tối đa 4 từ"
-              />
-            ) : (
-              <T style={{ flex: 1 }}>{it.label} · việc nhiều bước</T>
-            )}
-            <TextInput
-              accessibilityLabel="Giờ"
-              value={it.at_time ?? ''}
-              onChangeText={(v) => set(i, { at_time: /^\d{2}:\d{2}$/.test(v) ? v : v || null })}
-              placeholder="hh:mm"
-              maxLength={5}
-              style={{ width: 64, ...type.small, color: colors.ink, minHeight: 48 }}
-            />
-          </View>
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <Button
-              label="Lên"
-              variant="secondary"
-              onPress={() => move(i, -1)}
-              disabled={i === 0}
-            />
-            <Button
-              label="Xuống"
-              variant="secondary"
-              onPress={() => move(i, 1)}
-              disabled={i === items.length - 1}
-            />
-            <Button
-              label="Xoá"
-              variant="ghost"
-              onPress={() => setItems(items.filter((_, k) => k !== i))}
-            />
-          </View>
-        </Card>
-      ))}
-
-      <Button
-        label="+ Thêm hoạt động"
-        variant="secondary"
-        disabled={items.length >= LIMITS.scheduleItems.max}
-        onPress={() =>
-          setItems([
-            ...items,
-            { kind: 'activity', icon_key: 'placeholder', label: '', task_id: null, at_time: null },
-          ])
-        }
-      />
-      {(tasks.data ?? []).length > 0 && (
-        <Card>
+    <Screen title={asTemplate ? 'Lịch mẫu' : 'Lịch trình'} scroll={false}>
+      <SortableScroll
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Field label="Tên lịch" value={title} onChangeText={setTitle} maxLength={60} />
+        {items.length > 1 && (
           <T v="small" color={colors.muted}>
-            Thêm việc đã duyệt
+            Giữ ⠿ rồi kéo để đổi thứ tự.
           </T>
-          {tasks.data!.map((t) => (
-            <Pressable
-              key={t.id}
-              accessibilityRole="button"
-              disabled={items.length >= LIMITS.scheduleItems.max}
-              onPress={() =>
-                setItems([
-                  ...items,
-                  {
-                    kind: 'task',
-                    icon_key: t.steps[0]?.icon_key ?? 'placeholder',
-                    label: t.title,
-                    task_id: t.id,
-                    at_time: null,
-                  },
-                ])
-              }
-              style={{ minHeight: 48, justifyContent: 'center' }}
-            >
-              <T color={colors.primary}>+ {t.title}</T>
-            </Pressable>
-          ))}
-        </Card>
-      )}
+        )}
+        <SortableList
+          data={items}
+          keyOf={(it) => it.key}
+          onReorder={setItems}
+          itemName={(it, i) => it.label.trim() || `hoạt động ${i + 1}`}
+          renderItem={(it, i, handle) => (
+            <Card style={{ gap: space.sm }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                {handle}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Đổi hình"
+                  onPress={() => it.kind === 'activity' && setPicker(it.key)}
+                >
+                  <AppIcon iconKey={it.icon_key} size={52} />
+                </Pressable>
+                {it.kind === 'activity' ? (
+                  <TextInput
+                    accessibilityLabel="Nhãn hoạt động"
+                    value={it.label}
+                    onChangeText={(label) => set(it.key, { label })}
+                    maxLength={40}
+                    style={{ flex: 1, ...type.body, color: colors.ink, minHeight: 48 }}
+                    placeholder="Tối đa 4 từ"
+                  />
+                ) : (
+                  <T style={{ flex: 1 }}>{it.label} · việc nhiều bước</T>
+                )}
+                <TextInput
+                  accessibilityLabel="Giờ"
+                  value={it.at_time ?? ''}
+                  onChangeText={(v) =>
+                    set(it.key, { at_time: /^\d{2}:\d{2}$/.test(v) ? v : v || null })
+                  }
+                  placeholder="hh:mm"
+                  maxLength={5}
+                  style={{ width: 64, ...type.small, color: colors.ink, minHeight: 48 }}
+                />
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+                <Button
+                  label="Xoá"
+                  variant="ghost"
+                  onPress={() => setItems(items.filter((x) => x.key !== it.key))}
+                />
+              </View>
+            </Card>
+          )}
+        />
 
-      <Button
-        label={asTemplate ? 'Lưu như lịch theo ngày' : 'Lưu thành lịch mẫu'}
-        variant="ghost"
-        onPress={() => setAsTemplate(!asTemplate)}
-      />
-      {!countOk && (
-        <T v="small" color={colors.muted}>
-          Lịch trình cần 2–12 hoạt động.
-        </T>
-      )}
-      {err && <Banner tone="warn">{err}</Banner>}
-      <Button
-        label="Lưu"
-        onPress={() => save.mutate()}
-        loading={save.isPending}
-        disabled={!countOk || !childId || items.some((it) => !it.label.trim())}
-      />
+        <Button
+          label="+ Thêm hoạt động"
+          variant="secondary"
+          disabled={items.length >= LIMITS.scheduleItems.max}
+          onPress={() =>
+            setItems([
+              ...items,
+              {
+                key: uuid(),
+                kind: 'activity',
+                icon_key: 'placeholder',
+                label: '',
+                task_id: null,
+                at_time: null,
+              },
+            ])
+          }
+        />
+        {(tasks.data ?? []).length > 0 && (
+          <Card>
+            <T v="small" color={colors.muted}>
+              Thêm việc đã duyệt
+            </T>
+            {tasks.data!.map((t) => (
+              <Pressable
+                key={t.id}
+                accessibilityRole="button"
+                disabled={items.length >= LIMITS.scheduleItems.max}
+                onPress={() =>
+                  setItems([
+                    ...items,
+                    {
+                      key: uuid(),
+                      kind: 'task',
+                      icon_key: t.steps[0]?.icon_key ?? 'placeholder',
+                      label: t.title,
+                      task_id: t.id,
+                      at_time: null,
+                    },
+                  ])
+                }
+                style={{ minHeight: 48, justifyContent: 'center' }}
+              >
+                <T color={colors.primary}>+ {t.title}</T>
+              </Pressable>
+            ))}
+          </Card>
+        )}
+
+        <Button
+          label={asTemplate ? 'Lưu như lịch theo ngày' : 'Lưu thành lịch mẫu'}
+          variant="ghost"
+          onPress={() => setAsTemplate(!asTemplate)}
+        />
+        {!countOk && (
+          <T v="small" color={colors.muted}>
+            Lịch trình cần 2–12 hoạt động.
+          </T>
+        )}
+        {err && <Banner tone="warn">{err}</Banner>}
+        <Button
+          label="Lưu"
+          onPress={() => save.mutate()}
+          loading={save.isPending}
+          disabled={!countOk || !childId || items.some((it) => !it.label.trim())}
+        />
+      </SortableScroll>
       <IconPicker
         visible={picker !== null}
         onClose={() => setPicker(null)}
