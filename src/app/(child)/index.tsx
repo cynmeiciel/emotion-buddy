@@ -74,7 +74,7 @@ export default function ChildHome() {
         </Pressable>
       </View>
       <View style={{ alignItems: 'center', gap: space.lg, paddingHorizontal: space.xl }}>
-        <Bear size={120} pose="hello" />
+        <Bear size={120} pose="hello" motion={child.motion_level} />
         <View style={s.bubble}>
           <Text style={[childType('childBody', scale), { color: colors.ink, flex: 1 }]}>
             {greeting}

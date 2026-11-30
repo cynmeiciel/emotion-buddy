@@ -36,7 +36,7 @@ export function Praise({
           {...(animated ? { entering: FadeIn.duration(200), exiting: FadeOut.duration(200) } : {})}
           style={s.card}
         >
-          <Bear size={140} pose="praise" />
+          <Bear size={140} pose="praise" motion={child.motion_level} />
           <Text
             style={[
               childType('childTitle', child.font_scale as 1 | 2 | 3),
