@@ -16,6 +16,7 @@ import type {
   WeeklySummary,
   WeekStats,
 } from '@shared/types.ts';
+import { iconSvg } from '@/lib/iconArt';
 import { colors as C } from '@/theme/tokens';
 import { INTENSITY_VI, PLACE_VI } from '../observations';
 
@@ -27,10 +28,13 @@ export const esc = (s: string | null | undefined): string =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 
-/** Icon cell. Emoji placeholder today; switch to a data URI here once the licensed PNGs exist. */
+/** Icon cell: the drawn SVG inline when it exists, else the emoji placeholder. */
 export function iconHtml(key: string, size = 40): string {
   const icon = getIcon(key);
-  return `<span class="icon" style="font-size:${Math.round(size * 0.8)}px;width:${size}px;height:${size}px" aria-label="${esc(icon.vi)}">${icon.glyph}</span>`;
+  const svg = iconSvg(icon.key, size);
+  return svg
+    ? `<span class="icon" role="img" aria-label="${esc(icon.vi)}">${svg}</span>`
+    : `<span class="icon" style="font-size:${Math.round(size * 0.8)}px;width:${size}px;height:${size}px" aria-label="${esc(icon.vi)}">${icon.glyph}</span>`;
 }
 
 const fmtDate = (iso: string) => {

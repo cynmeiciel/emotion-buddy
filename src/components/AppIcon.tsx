@@ -1,9 +1,11 @@
 /**
- * Renders a catalog icon by key. Placeholder glyphs (emoji) until the licensed icon set is chosen —
- * swap the implementation here (e.g. require(`assets/icons/${key}.png`)), keys stay the same.
+ * Renders a catalog icon by key: the drawn SVG from src/lib/iconArt.ts when it exists, otherwise the
+ * emoji placeholder (keys never change — they are stored in the database).
  */
 import { Text, View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 import { getIcon } from '@shared/icons.ts';
+import { iconSvg } from '@/lib/iconArt';
 import { colors, radius } from '@/theme/tokens';
 
 export function AppIcon({
@@ -16,6 +18,7 @@ export function AppIcon({
   framed?: boolean;
 }) {
   const icon = getIcon(iconKey);
+  const svg = iconSvg(icon.key);
   return (
     <View
       accessible
@@ -32,9 +35,13 @@ export function AppIcon({
         borderColor: colors.line,
       }}
     >
-      <Text style={{ fontSize: size * 0.55, lineHeight: size * 0.7 }} allowFontScaling={false}>
-        {icon.glyph}
-      </Text>
+      {svg ? (
+        <SvgXml xml={svg} width={size * 0.82} height={size * 0.82} />
+      ) : (
+        <Text style={{ fontSize: size * 0.55, lineHeight: size * 0.7 }} allowFontScaling={false}>
+          {icon.glyph}
+        </Text>
+      )}
     </View>
   );
 }

@@ -32,6 +32,27 @@ export const colors = {
   white: '#FFFFFF',
 } as const;
 
+/**
+ * Palette of the drawn icon set and the bear (src/lib/iconArt.ts) — decoration only, never text.
+ * Soft, low-saturation fills; the outline is always `colors.ink`.
+ */
+export const art = {
+  outline: colors.ink,
+  white: colors.white,
+  skin: '#F4D3B5',
+  blue: colors.emoSad,
+  yellow: colors.emoHappy,
+  red: colors.emoAngry,
+  purple: colors.emoScared,
+  green: '#B5D6A7',
+  water: '#C4E2F2',
+  grey: '#D9DDE3',
+  soft: colors.primarySoft,
+  bear: colors.bear,
+  bearMuzzle: '#F3E1C8',
+  blush: '#EBB3A6',
+} as const;
+
 export const fonts = {
   regular: 'Lexend_400Regular',
   medium: 'Lexend_500Medium',

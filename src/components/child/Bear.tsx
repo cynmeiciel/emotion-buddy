@@ -1,20 +1,12 @@
 /**
- * Static bear. TODO(SV1): swap for lottie-react-native animations (hello / idle / praise /
- * breatheIn / breatheOut) when the asset is ready; fall back to this when motion_level = 'off'.
+ * The bear, drawn in src/lib/iconArt.ts (static poses: idle, hello, praise). Static art is also the
+ * motion_level 'off' look; a Lottie animation can replace it later behind the same props.
  */
-import Svg, { Circle, Ellipse } from 'react-native-svg';
-import { colors } from '@/theme/tokens';
+import { SvgXml } from 'react-native-svg';
+import { bearSvg, type BearPose } from '@/lib/iconArt';
 
-export function Bear({ size = 120 }: { size?: number }) {
+export function Bear({ size = 120, pose = 'idle' }: { size?: number; pose?: BearPose }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 120 120" accessibilityLabel="Gấu">
-      <Circle cx={30} cy={30} r={16} fill={colors.bear} />
-      <Circle cx={90} cy={30} r={16} fill={colors.bear} />
-      <Circle cx={60} cy={64} r={44} fill={colors.bear} />
-      <Ellipse cx={60} cy={82} rx={20} ry={15} fill="#F3E1C8" />
-      <Ellipse cx={60} cy={75} rx={6} ry={4.5} fill={colors.ink} />
-      <Circle cx={44} cy={58} r={4.5} fill={colors.ink} />
-      <Circle cx={76} cy={58} r={4.5} fill={colors.ink} />
-    </Svg>
+    <SvgXml xml={bearSvg(pose)} width={(size * 128) / 120} height={size} accessibilityLabel="Gấu" />
   );
 }

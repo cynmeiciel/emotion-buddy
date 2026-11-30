@@ -1,0 +1,20 @@
+import { ICON_KEYS } from '@shared/icons.ts';
+import { bearSvg, DRAWN_ICON_KEYS, iconSvg } from '../iconArt';
+
+describe('drawn icon set', () => {
+  it('only draws catalog keys (keys are stored in the database)', () => {
+    for (const k of DRAWN_ICON_KEYS) expect(ICON_KEYS).toContain(k);
+  });
+  it('produces complete SVG with no missing palette values', () => {
+    for (const k of DRAWN_ICON_KEYS) {
+      const svg = iconSvg(k)!;
+      expect(svg).toMatch(/^<svg [^>]*viewBox="0 0 96 96">[\s\S]*<\/svg>$/);
+      expect(svg).not.toMatch(/undefined|NaN/);
+    }
+    for (const p of ['idle', 'hello', 'praise'] as const)
+      expect(bearSvg(p)).not.toMatch(/undefined|NaN/);
+  });
+  it('returns null for keys not drawn yet, so the emoji placeholder is used', () => {
+    expect(iconSvg('placeholder')).toBeNull();
+  });
+});

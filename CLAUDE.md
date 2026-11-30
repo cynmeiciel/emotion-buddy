@@ -55,7 +55,7 @@ src/lib               supabase.ts, secureStorage.ts, errors.ts, db/ (SQLite + Of
                       sync/syncEngine.ts, reminders.ts, account.ts, device.ts (uuid, TTS)
 src/repositories      children, content (schedules/tasks/stories), ai, week
 src/stores            session, childMode (persisted in expo-sqlite kv-store)
-src/theme/tokens.ts   all colors/type/spacing — no raw hex in screens
+src/theme/tokens.ts   all colors/type/spacing (+ `art` palette for drawn icons) — no raw hex in screens
 src/config/features.ts  per-phase switches; C1 hides tiles of disabled features
 supabase/migrations   schema (17 tables), RLS, RPCs
 supabase/functions    breakdown-task, generate-story, summarize-week, approve-content, delete-account
@@ -87,7 +87,7 @@ supabase/functions/_shared/domain   PURE TS shared by app (alias @shared/*) and 
 
 ## State of the code (handoff, 2026-11-30)
 
-Done and verified (typecheck, lint, 52 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
+Done and verified (typecheck, lint, 57 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
 `supabase db reset` on the real local stack):
 - Backend: full schema/RLS/RPCs, seed (demo@emotionbuddy.test / demo123456), all 5 Edge Functions.
 - GĐ1 app: auth + consent, P2, P3, P5, P6, P7 (AI + manual + approval), P12, P10 (offline), C1–C3,
@@ -115,8 +115,9 @@ Done and verified (typecheck, lint, 52 Jest, 3 Deno tests, 27 SQL checks, Androi
   Xem trước = system print preview; Chia sẻ = expo-print → cache/exports → share sheet; old exports
   deleted on the next export and on sign-out/account deletion. Templates checked by rendering seed
   data through headless Chromium (Vietnamese + emoji OK); not yet printed by Android's WebView.
-- P6 drag-and-drop: hold the grip to reorder (SortableList inside SortableScroll), TalkBack Lên/Xuống
-  actions on the grip; IconPicker is a @gorhom/bottom-sheet modal (Back closes it, 04 A7), same props.
+- Drag-and-drop in P6 (items), P7 (steps) and P9 (pages): hold the grip to reorder (SortableList
+  inside SortableScroll), TalkBack Lên/Xuống actions on the grip; rows without ids keep a parallel
+  client-key array (applyKeyOrder) so `dirty` stays a content diff; IconPicker is a @gorhom/bottom-sheet modal (Back closes it, 04 A7), same props.
   reanimated/worklets pinned to the SDK versions (4.7.1 / 0.13.0) — a caret let npm pull 4.8.
 
 Not verified yet: running on a device/emulator (all screens incl. P8/P9/C4/C5), notifications on a real
@@ -130,6 +131,7 @@ word lists (sync 03 §3.4) and/or make mockLlm refuse on threat words.
 
 Next (in order — see docs/spec/05 §2.3):
 1. Run on Android emulator against `supabase start`; fix runtime issues; walk T-01…T-15.
-2. Optional: reuse SortableList for steps in P7 and pages in P9 (04 §3.3 "giữ-kéo"); they still use buttons.
-3. Lottie bear once the team has an animation with a clear licence (Bear.tsx is the only place).
-4. Replace emoji icon placeholders with the licensed set (icons.ts keys stay the same).
+2. Lottie bear once the team has an animation with a clear licence (Bear.tsx is the only place).
+3. Icons: the team reviews the drawn sample (14 icons + 3 bear poses in src/lib/iconArt.ts, preview
+   page shared with the team); then draw the remaining catalog keys to the style guide in that file.
+   Keys without art still show the emoji; icons.ts keys never change.
