@@ -1,4 +1,4 @@
-import { moveItem } from '../order';
+import { applyKeyOrder, moveItem } from '../order';
 
 describe('moveItem', () => {
   const l = ['a', 'b', 'c', 'd'];
@@ -13,5 +13,18 @@ describe('moveItem', () => {
   it('never mutates the input', () => {
     moveItem(l, 0, 3);
     expect(l).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('applyKeyOrder', () => {
+  it('applies the dragged key order to the parallel items', () => {
+    expect(applyKeyOrder(['A', 'B', 'C'], ['k1', 'k2', 'k3'], ['k3', 'k1', 'k2'])).toEqual([
+      'C',
+      'A',
+      'B',
+    ]);
+  });
+  it('drops unknown keys instead of duplicating rows', () => {
+    expect(applyKeyOrder(['A', 'B'], ['k1', 'k2'], ['k2', 'kx', 'k1'])).toEqual(['B', 'A']);
   });
 });

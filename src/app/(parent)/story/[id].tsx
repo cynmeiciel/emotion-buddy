@@ -21,6 +21,9 @@ import { emptyAnswer, tapOption, type AnswerState } from '@/lib/stories';
 import { syncNow } from '@/lib/sync/syncEngine';
 import { AppIcon } from '@/components/AppIcon';
 import { IconPicker } from '@/components/IconPicker';
+import { SortableList, SortableScroll } from '@/components/SortableList';
+import { applyKeyOrder } from '@/lib/order';
+import { uuid } from '@/lib/device';
 import { ProgressDots } from '@/components/child/ProgressDots';
 import { AiLabel, FeedbackLink, FlagNotice, SelfCheck } from '@/components/review';
 import { QuestionChoices } from '@/components/story/QuestionChoices';
@@ -87,6 +90,8 @@ function StoryEditor({
   const qc = useQueryClient();
   const accountId = useSession((s) => s.session?.user.id)!;
   const [draft, setDraft] = useState<Draft>(() => serialize(story));
+  // client-only row keys, parallel to draft.pages (kept out of draft so `dirty` stays a content diff)
+  const [pageKeys, setPageKeys] = useState<string[]>(() => story.pages.map(() => uuid()));
   const [ack, setAck] = useState<string[]>([]);
   const [tab, setTab] = useState<'preview' | 'edit'>('preview');
   const [viewed, setViewed] = useState<Set<number>>(() => new Set([0]));
@@ -166,12 +171,13 @@ function StoryEditor({
   // ---------- draft edits ----------
   const setPage = (i: number, patch: Partial<Page>) =>
     setDraft({ ...draft, pages: draft.pages.map((p, k) => (k === i ? { ...p, ...patch } : p)) });
-  const movePage = (i: number, d: -1 | 1) => {
-    const j = i + d;
-    if (j < 0 || j >= draft.pages.length) return;
-    const pages = [...draft.pages];
-    [pages[i], pages[j]] = [pages[j]!, pages[i]!];
-    setDraft({ ...draft, pages });
+  const reorderPages = (next: string[]) => {
+    setDraft({ ...draft, pages: applyKeyOrder(draft.pages, pageKeys, next) });
+    setPageKeys(next);
+  };
+  const removePage = (i: number) => {
+    setDraft({ ...draft, pages: draft.pages.filter((_, k) => k !== i) });
+    setPageKeys(pageKeys.filter((_, k) => k !== i));
   };
   const setQuestion = (qi: number, patch: Partial<Question>) =>
     setDraft({
@@ -209,270 +215,282 @@ function StoryEditor({
   const nPages = story.pages.length;
 
   return (
-    <Screen title={`Truyện: ${story.title}`}>
-      {isDraftAi && <AiLabel text={aiDraftLabel(result.flags, ack, 'trang')} />}
-      {story.status === 'approved' && !note && (
-        <Banner tone="info">Đã duyệt. Sửa nội dung sẽ chuyển về bản nháp và cần duyệt lại.</Banner>
-      )}
-      {note && <Banner tone={note.tone}>{note.text}</Banner>}
+    <Screen title={`Truyện: ${story.title}`} scroll={false}>
+      <SortableScroll
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {isDraftAi && <AiLabel text={aiDraftLabel(result.flags, ack, 'trang')} />}
+        {story.status === 'approved' && !note && (
+          <Banner tone="info">
+            Đã duyệt. Sửa nội dung sẽ chuyển về bản nháp và cần duyệt lại.
+          </Banner>
+        )}
+        {note && <Banner tone={note.tone}>{note.text}</Banner>}
 
-      <Segmented
-        label="Chế độ"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'preview', label: `Xem như bé · ${Math.min(viewed.size, nPages)}/${nPages}` },
-          { value: 'edit', label: 'Sửa' },
-        ]}
-      />
+        <Segmented
+          label="Chế độ"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'preview', label: `Xem như bé · ${Math.min(viewed.size, nPages)}/${nPages}` },
+            { value: 'edit', label: 'Sửa' },
+          ]}
+        />
 
-      {tab === 'preview' ? (
-        <>
-          {dirty && (
-            <Banner tone="info">
-              Đang hiện bản đã lưu. Lưu thay đổi để xem như bé và duyệt bản mới.
-            </Banner>
-          )}
-          <Preview
-            story={story}
-            child={child}
-            onViewPage={(i) => setViewed((v) => (v.has(i) ? v : new Set(v).add(i)))}
-          />
-        </>
-      ) : (
-        <>
-          <Field
-            label="Tên truyện"
-            value={draft.title}
-            onChangeText={(title) => setDraft({ ...draft, title })}
-            maxLength={80}
-          />
-          {general.map(notice)}
+        {tab === 'preview' ? (
+          <>
+            {dirty && (
+              <Banner tone="info">
+                Đang hiện bản đã lưu. Lưu thay đổi để xem như bé và duyệt bản mới.
+              </Banner>
+            )}
+            <Preview
+              story={story}
+              child={child}
+              onViewPage={(i) => setViewed((v) => (v.has(i) ? v : new Set(v).add(i)))}
+            />
+          </>
+        ) : (
+          <>
+            <Field
+              label="Tên truyện"
+              value={draft.title}
+              onChangeText={(title) => setDraft({ ...draft, title })}
+              maxLength={80}
+            />
+            {general.map(notice)}
 
-          <T v="h2">Các trang</T>
-          {draft.pages.map((p, i) => (
-            <Card key={i} style={{ gap: space.sm }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-                <T v="h2" color={colors.muted}>
-                  {i + 1}
-                </T>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Đổi hình"
-                  onPress={() => setPicker({ kind: 'page', i })}
-                >
-                  <AppIcon iconKey={p.icon_key} size={52} />
-                </Pressable>
-                <TextInput
-                  accessibilityLabel={`Trang ${i + 1}`}
-                  value={p.text}
-                  onChangeText={(text) => setPage(i, { text })}
-                  maxLength={240}
-                  style={inputStyle}
-                  multiline
-                />
-              </View>
-              {flagsAt('page', i).map(notice)}
-              <View style={{ flexDirection: 'row', gap: space.sm }}>
-                <Button
-                  label="Lên"
-                  variant="secondary"
-                  onPress={() => movePage(i, -1)}
-                  disabled={i === 0}
-                />
-                <Button
-                  label="Xuống"
-                  variant="secondary"
-                  onPress={() => movePage(i, 1)}
-                  disabled={i === draft.pages.length - 1}
-                />
-                <Button
-                  label="Xoá"
-                  variant="ghost"
-                  onPress={() =>
-                    setDraft({ ...draft, pages: draft.pages.filter((_, k) => k !== i) })
-                  }
-                  disabled={draft.pages.length <= 1}
-                />
-              </View>
-            </Card>
-          ))}
-          <Button
-            label="+ Thêm trang"
-            variant="secondary"
-            onPress={() =>
-              setDraft({ ...draft, pages: [...draft.pages, { text: '', icon_key: 'placeholder' }] })
-            }
-            disabled={draft.pages.length >= 20}
-          />
-
-          <T v="h2">Câu hỏi cuối truyện</T>
-          {draft.questions.map((q, qi) => (
-            <Card key={qi} style={{ gap: space.sm }}>
-              <Field
-                label={`Câu hỏi ${qi + 1}`}
-                value={q.prompt}
-                onChangeText={(prompt) => setQuestion(qi, { prompt })}
-                maxLength={100}
-              />
-              {q.options.map((o, oi) => {
-                const correct = q.correct_index === oi;
+            <T v="h2">Các trang</T>
+            {draft.pages.length > 1 && (
+              <T v="small" color={colors.muted}>
+                Giữ ⠿ rồi kéo để đổi thứ tự trang.
+              </T>
+            )}
+            <SortableList
+              data={pageKeys}
+              keyOf={(k) => k}
+              onReorder={reorderPages}
+              itemName={(_, i) => `trang ${i + 1}`}
+              renderItem={(_, i, handle) => {
+                const p = draft.pages[i]!;
                 return (
-                  <View
-                    key={oi}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}
-                  >
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Đổi hình"
-                      onPress={() => setPicker({ kind: 'option', q: qi, o: oi })}
-                    >
-                      <AppIcon iconKey={o.icon_key} size={48} />
-                    </Pressable>
-                    <TextInput
-                      accessibilityLabel={`Lựa chọn ${oi + 1}`}
-                      value={o.label}
-                      onChangeText={(label) => setOption(qi, oi, { label })}
-                      maxLength={30}
-                      style={inputStyle}
-                    />
-                    <Pressable
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: correct }}
-                      accessibilityLabel="Đáp án đúng"
-                      onPress={() => setQuestion(qi, { correct_index: oi })}
-                      style={[optionChip, correct && selected]}
-                    >
-                      <T v="small">{correct ? '✓ Đúng' : 'Đúng?'}</T>
-                    </Pressable>
-                    {q.options.length > LIMITS.questionOptions.min && (
-                      <Button label="Xoá" variant="ghost" onPress={() => removeOption(qi, oi)} />
-                    )}
-                  </View>
+                  <Card style={{ gap: space.sm }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                      {handle}
+                      <T v="h2" color={colors.muted}>
+                        {i + 1}
+                      </T>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Đổi hình"
+                        onPress={() => setPicker({ kind: 'page', i })}
+                      >
+                        <AppIcon iconKey={p.icon_key} size={52} />
+                      </Pressable>
+                      <TextInput
+                        accessibilityLabel={`Trang ${i + 1}`}
+                        value={p.text}
+                        onChangeText={(text) => setPage(i, { text })}
+                        maxLength={240}
+                        style={inputStyle}
+                        multiline
+                      />
+                    </View>
+                    {flagsAt('page', i).map(notice)}
+                    <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+                      <Button
+                        label="Xoá"
+                        variant="ghost"
+                        onPress={() => removePage(i)}
+                        disabled={draft.pages.length <= 1}
+                      />
+                    </View>
+                  </Card>
                 );
-              })}
-              {flagsAt('question', qi).map(notice)}
-              <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
-                {q.options.length < LIMITS.questionOptions.max && (
-                  <Button
-                    label="+ Lựa chọn"
-                    variant="secondary"
-                    onPress={() =>
-                      setQuestion(qi, {
-                        options: [...q.options, { label: '', icon_key: 'placeholder' }],
-                      })
-                    }
-                  />
-                )}
-                <Button
-                  label="Xoá câu hỏi"
-                  variant="ghost"
-                  onPress={() =>
-                    setDraft({ ...draft, questions: draft.questions.filter((_, k) => k !== qi) })
-                  }
-                />
-              </View>
-            </Card>
-          ))}
-          {draft.questions.length < LIMITS.aiStoryQuestions.max && (
+              }}
+            />
             <Button
-              label="+ Thêm câu hỏi"
+              label="+ Thêm trang"
               variant="secondary"
-              onPress={() =>
+              onPress={() => {
                 setDraft({
                   ...draft,
-                  questions: [
-                    ...draft.questions,
-                    {
-                      prompt: '',
-                      options: [
-                        { label: '', icon_key: 'placeholder' },
-                        { label: '', icon_key: 'placeholder' },
-                      ],
-                      correct_index: 0,
-                    },
-                  ],
+                  pages: [...draft.pages, { text: '', icon_key: 'placeholder' }],
+                });
+                setPageKeys([...pageKeys, uuid()]);
+              }}
+              disabled={draft.pages.length >= 20}
+            />
+
+            <T v="h2">Câu hỏi cuối truyện</T>
+            {draft.questions.map((q, qi) => (
+              <Card key={qi} style={{ gap: space.sm }}>
+                <Field
+                  label={`Câu hỏi ${qi + 1}`}
+                  value={q.prompt}
+                  onChangeText={(prompt) => setQuestion(qi, { prompt })}
+                  maxLength={100}
+                />
+                {q.options.map((o, oi) => {
+                  const correct = q.correct_index === oi;
+                  return (
+                    <View
+                      key={oi}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}
+                    >
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Đổi hình"
+                        onPress={() => setPicker({ kind: 'option', q: qi, o: oi })}
+                      >
+                        <AppIcon iconKey={o.icon_key} size={48} />
+                      </Pressable>
+                      <TextInput
+                        accessibilityLabel={`Lựa chọn ${oi + 1}`}
+                        value={o.label}
+                        onChangeText={(label) => setOption(qi, oi, { label })}
+                        maxLength={30}
+                        style={inputStyle}
+                      />
+                      <Pressable
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: correct }}
+                        accessibilityLabel="Đáp án đúng"
+                        onPress={() => setQuestion(qi, { correct_index: oi })}
+                        style={[optionChip, correct && selected]}
+                      >
+                        <T v="small">{correct ? '✓ Đúng' : 'Đúng?'}</T>
+                      </Pressable>
+                      {q.options.length > LIMITS.questionOptions.min && (
+                        <Button label="Xoá" variant="ghost" onPress={() => removeOption(qi, oi)} />
+                      )}
+                    </View>
+                  );
+                })}
+                {flagsAt('question', qi).map(notice)}
+                <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+                  {q.options.length < LIMITS.questionOptions.max && (
+                    <Button
+                      label="+ Lựa chọn"
+                      variant="secondary"
+                      onPress={() =>
+                        setQuestion(qi, {
+                          options: [...q.options, { label: '', icon_key: 'placeholder' }],
+                        })
+                      }
+                    />
+                  )}
+                  <Button
+                    label="Xoá câu hỏi"
+                    variant="ghost"
+                    onPress={() =>
+                      setDraft({ ...draft, questions: draft.questions.filter((_, k) => k !== qi) })
+                    }
+                  />
+                </View>
+              </Card>
+            ))}
+            {draft.questions.length < LIMITS.aiStoryQuestions.max && (
+              <Button
+                label="+ Thêm câu hỏi"
+                variant="secondary"
+                onPress={() =>
+                  setDraft({
+                    ...draft,
+                    questions: [
+                      ...draft.questions,
+                      {
+                        prompt: '',
+                        options: [
+                          { label: '', icon_key: 'placeholder' },
+                          { label: '', icon_key: 'placeholder' },
+                        ],
+                        correct_index: 0,
+                      },
+                    ],
+                  })
+                }
+              />
+            )}
+          </>
+        )}
+
+        <SelfCheck questions={SELF_CHECK} />
+
+        <View
+          style={{
+            gap: space.sm,
+            borderTopWidth: 1,
+            borderTopColor: colors.line,
+            paddingTop: space.md,
+          }}
+        >
+          {dirty ? (
+            <>
+              <Button
+                label="Lưu thay đổi"
+                onPress={() => save.mutate()}
+                loading={save.isPending}
+                disabled={incomplete || !draft.title.trim()}
+              />
+              {incomplete && (
+                <T v="small" color={colors.muted}>
+                  Điền nội dung cho mọi trang, câu hỏi và lựa chọn trước khi lưu
+                </T>
+              )}
+            </>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              {story.source === 'ai' && (
+                <Button
+                  label="Tạo lại"
+                  variant="secondary"
+                  onPress={() => regenerate.mutate()}
+                  loading={regenerate.isPending}
+                  disabled={busy}
+                  style={{ flex: 1 }}
+                />
+              )}
+              <Button
+                label="Duyệt"
+                onPress={() => approve.mutate()}
+                loading={approve.isPending}
+                locked={!result.ok || story.status === 'approved'}
+                disabled={busy}
+                style={{ flex: 1 }}
+              />
+            </View>
+          )}
+          {!dirty && !result.ok && story.status !== 'approved' && (
+            <T v="small" color={colors.muted}>
+              {approvalHint(result)}
+            </T>
+          )}
+          {story.source === 'ai' && (
+            <FeedbackLink
+              onSend={(reason) =>
+                AiService.feedback({
+                  parent_id: accountId,
+                  target_type: 'story',
+                  target_id: id,
+                  reason,
                 })
               }
             />
           )}
-        </>
-      )}
+        </View>
 
-      <SelfCheck questions={SELF_CHECK} />
-
-      <View
-        style={{
-          gap: space.sm,
-          borderTopWidth: 1,
-          borderTopColor: colors.line,
-          paddingTop: space.md,
-        }}
-      >
-        {dirty ? (
-          <>
-            <Button
-              label="Lưu thay đổi"
-              onPress={() => save.mutate()}
-              loading={save.isPending}
-              disabled={incomplete || !draft.title.trim()}
-            />
-            {incomplete && (
-              <T v="small" color={colors.muted}>
-                Điền nội dung cho mọi trang, câu hỏi và lựa chọn trước khi lưu
-              </T>
-            )}
-          </>
-        ) : (
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            {story.source === 'ai' && (
-              <Button
-                label="Tạo lại"
-                variant="secondary"
-                onPress={() => regenerate.mutate()}
-                loading={regenerate.isPending}
-                disabled={busy}
-                style={{ flex: 1 }}
-              />
-            )}
-            <Button
-              label="Duyệt"
-              onPress={() => approve.mutate()}
-              loading={approve.isPending}
-              locked={!result.ok || story.status === 'approved'}
-              disabled={busy}
-              style={{ flex: 1 }}
-            />
-          </View>
-        )}
-        {!dirty && !result.ok && story.status !== 'approved' && (
-          <T v="small" color={colors.muted}>
-            {approvalHint(result)}
-          </T>
-        )}
-        {story.source === 'ai' && (
-          <FeedbackLink
-            onSend={(reason) =>
-              AiService.feedback({
-                parent_id: accountId,
-                target_type: 'story',
-                target_id: id,
-                reason,
-              })
-            }
-          />
-        )}
-      </View>
-
-      {!dirty &&
-        (story.status === 'approved' ? (
-          <ReminderSection story={story} accountId={accountId} />
-        ) : (
-          <T v="small" color={colors.muted}>
-            Duyệt truyện để đặt nhắc đọc trước tình huống.
-          </T>
-        ))}
-
+        {!dirty &&
+          (story.status === 'approved' ? (
+            <ReminderSection story={story} accountId={accountId} />
+          ) : (
+            <T v="small" color={colors.muted}>
+              Duyệt truyện để đặt nhắc đọc trước tình huống.
+            </T>
+          ))}
+      </SortableScroll>
       <IconPicker
         visible={picker !== null}
         onClose={() => setPicker(null)}

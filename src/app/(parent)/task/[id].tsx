@@ -1,6 +1,6 @@
 // P7 — Tạo / duyệt việc (US-04, FR-13/50/55/56/59, report §4.2.1, §5.3.3)
 // id = 'new' → title/note form, then "AI gợi ý bước" or "Tự thêm bước".
-// Existing → edit steps; rules re-run live; approve via the approve-content Edge Function.
+// Existing → edit steps (hold the grip to reorder); rules re-run live; approve via approve-content.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -16,6 +16,9 @@ import { errorText } from '@/lib/errors';
 import { syncNow } from '@/lib/sync/syncEngine';
 import { AppIcon } from '@/components/AppIcon';
 import { IconPicker } from '@/components/IconPicker';
+import { SortableList, SortableScroll } from '@/components/SortableList';
+import { uuid } from '@/lib/device';
+import { applyKeyOrder } from '@/lib/order';
 import { AiLabel, FeedbackLink, FlagNotice, SelfCheck } from '@/components/review';
 import { Banner, Button, Card, Field, Screen, Segmented, T } from '@/components/ui';
 import { colors, space, type } from '@/theme/tokens';
@@ -148,6 +151,8 @@ function TaskEditor({
     prompt_level: PromptLevel;
     steps: Step[];
   }>(() => serialize(task));
+  // client-only row keys, parallel to draft.steps (kept out of draft so `dirty` stays a content diff)
+  const [keys, setKeys] = useState<string[]>(() => task.steps.map(() => uuid()));
   const [ack, setAck] = useState<string[]>([]);
   const [picker, setPicker] = useState<number | null>(null);
 
@@ -205,12 +210,13 @@ function TaskEditor({
 
   const setStep = (i: number, patch: Partial<Step>) =>
     setDraft({ ...draft, steps: draft.steps.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
-  const move = (i: number, d: -1 | 1) => {
-    const j = i + d;
-    if (j < 0 || j >= draft.steps.length) return;
-    const steps = [...draft.steps];
-    [steps[i], steps[j]] = [steps[j]!, steps[i]!];
-    setDraft({ ...draft, steps });
+  const reorder = (next: string[]) => {
+    setDraft({ ...draft, steps: applyKeyOrder(draft.steps, keys, next) });
+    setKeys(next);
+  };
+  const removeStep = (i: number) => {
+    setDraft({ ...draft, steps: draft.steps.filter((_, k) => k !== i) });
+    setKeys(keys.filter((_, k) => k !== i));
   };
   const flagsFor = (i: number) =>
     result.flags.filter((f) => f.target?.kind === 'step' && f.target.index === i);
@@ -219,156 +225,163 @@ function TaskEditor({
   const busy = save.isPending || approve.isPending || regenerate.isPending;
 
   return (
-    <Screen title={`Việc: ${task.title}`}>
-      {isDraftAi && <AiLabel text={aiDraftLabel(result.flags, ack, 'bước')} />}
-      {task.status === 'approved' && (
-        <Banner tone="info">Đã duyệt. Sửa nội dung sẽ chuyển về bản nháp và cần duyệt lại.</Banner>
-      )}
-      {err && <Banner tone="warn">{err}</Banner>}
-
-      <Field
-        label="Tên việc"
-        value={draft.title}
-        onChangeText={(title) => setDraft({ ...draft, title })}
-        maxLength={60}
-      />
-      {general.map((f, k) => (
-        <FlagNotice
-          key={k}
-          flag={f}
-          acknowledged={ack.includes(keyOf(f))}
-          onAcknowledge={(key) => setAck([...ack, key])}
-        />
-      ))}
-
-      {draft.steps.map((s, i) => (
-        <Card key={i} style={{ gap: space.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <T v="h2" color={colors.muted}>
-              {i + 1}
-            </T>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Đổi hình"
-              onPress={() => setPicker(i)}
-            >
-              <AppIcon iconKey={s.icon_key} size={52} />
-            </Pressable>
-            <TextInput
-              accessibilityLabel={`Bước ${i + 1}`}
-              value={s.text}
-              onChangeText={(text) => setStep(i, { text })}
-              style={{
-                flex: 1,
-                ...type.body,
-                color: colors.ink,
-                minHeight: 48,
-                borderBottomWidth: 1,
-                borderBottomColor: colors.line,
-              }}
-              multiline
-            />
-          </View>
-          {flagsFor(i).map((f, k) => (
-            <FlagNotice
-              key={k}
-              flag={f}
-              acknowledged={ack.includes(keyOf(f))}
-              onAcknowledge={(key) => setAck([...ack, key])}
-            />
-          ))}
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <Button
-              label="Lên"
-              variant="secondary"
-              onPress={() => move(i, -1)}
-              disabled={i === 0}
-            />
-            <Button
-              label="Xuống"
-              variant="secondary"
-              onPress={() => move(i, 1)}
-              disabled={i === draft.steps.length - 1}
-            />
-            <Button
-              label="Xoá"
-              variant="ghost"
-              onPress={() => setDraft({ ...draft, steps: draft.steps.filter((_, k) => k !== i) })}
-            />
-          </View>
-        </Card>
-      ))}
-      <Button
-        label="+ Thêm bước"
-        variant="secondary"
-        onPress={() =>
-          setDraft({ ...draft, steps: [...draft.steps, { text: '', icon_key: 'placeholder' }] })
-        }
-      />
-
-      <Segmented
-        label="Mức gợi ý cho bé"
-        value={draft.prompt_level}
-        onChange={(prompt_level) => setDraft({ ...draft, prompt_level })}
-        options={[
-          { value: 'full', label: 'Đầy đủ' },
-          { value: 'medium', label: 'Vừa' },
-          { value: 'low', label: 'Ít' },
-        ]}
-      />
-      <SelfCheck questions={SELF_CHECK} />
-
-      <View
-        style={{
-          gap: space.sm,
-          borderTopWidth: 1,
-          borderTopColor: colors.line,
-          paddingTop: space.md,
-        }}
+    <Screen title={`Việc: ${task.title}`} scroll={false}>
+      <SortableScroll
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}
+        keyboardShouldPersistTaps="handled"
       >
-        {dirty ? (
-          <Button label="Lưu thay đổi" onPress={() => save.mutate()} loading={save.isPending} />
-        ) : (
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            {task.source === 'ai' && (
+        {isDraftAi && <AiLabel text={aiDraftLabel(result.flags, ack, 'bước')} />}
+        {task.status === 'approved' && (
+          <Banner tone="info">
+            Đã duyệt. Sửa nội dung sẽ chuyển về bản nháp và cần duyệt lại.
+          </Banner>
+        )}
+        {err && <Banner tone="warn">{err}</Banner>}
+
+        <Field
+          label="Tên việc"
+          value={draft.title}
+          onChangeText={(title) => setDraft({ ...draft, title })}
+          maxLength={60}
+        />
+        {general.map((f, k) => (
+          <FlagNotice
+            key={k}
+            flag={f}
+            acknowledged={ack.includes(keyOf(f))}
+            onAcknowledge={(key) => setAck([...ack, key])}
+          />
+        ))}
+
+        {draft.steps.length > 1 && (
+          <T v="small" color={colors.muted}>
+            Giữ ⠿ rồi kéo để đổi thứ tự bước.
+          </T>
+        )}
+        <SortableList
+          data={keys}
+          keyOf={(k) => k}
+          onReorder={reorder}
+          itemName={(_, i) => `bước ${i + 1}`}
+          renderItem={(_, i, handle) => {
+            const s = draft.steps[i]!;
+            return (
+              <Card style={{ gap: space.sm }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                  {handle}
+                  <T v="h2" color={colors.muted}>
+                    {i + 1}
+                  </T>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Đổi hình"
+                    onPress={() => setPicker(i)}
+                  >
+                    <AppIcon iconKey={s.icon_key} size={52} />
+                  </Pressable>
+                  <TextInput
+                    accessibilityLabel={`Bước ${i + 1}`}
+                    value={s.text}
+                    onChangeText={(text) => setStep(i, { text })}
+                    style={{
+                      flex: 1,
+                      ...type.body,
+                      color: colors.ink,
+                      minHeight: 48,
+                      borderBottomWidth: 1,
+                      borderBottomColor: colors.line,
+                    }}
+                    multiline
+                  />
+                </View>
+                {flagsFor(i).map((f, k) => (
+                  <FlagNotice
+                    key={k}
+                    flag={f}
+                    acknowledged={ack.includes(keyOf(f))}
+                    onAcknowledge={(key) => setAck([...ack, key])}
+                  />
+                ))}
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+                  <Button label="Xoá" variant="ghost" onPress={() => removeStep(i)} />
+                </View>
+              </Card>
+            );
+          }}
+        />
+        <Button
+          label="+ Thêm bước"
+          variant="secondary"
+          onPress={() => {
+            setDraft({ ...draft, steps: [...draft.steps, { text: '', icon_key: 'placeholder' }] });
+            setKeys([...keys, uuid()]);
+          }}
+        />
+
+        <Segmented
+          label="Mức gợi ý cho bé"
+          value={draft.prompt_level}
+          onChange={(prompt_level) => setDraft({ ...draft, prompt_level })}
+          options={[
+            { value: 'full', label: 'Đầy đủ' },
+            { value: 'medium', label: 'Vừa' },
+            { value: 'low', label: 'Ít' },
+          ]}
+        />
+        <SelfCheck questions={SELF_CHECK} />
+
+        <View
+          style={{
+            gap: space.sm,
+            borderTopWidth: 1,
+            borderTopColor: colors.line,
+            paddingTop: space.md,
+          }}
+        >
+          {dirty ? (
+            <Button label="Lưu thay đổi" onPress={() => save.mutate()} loading={save.isPending} />
+          ) : (
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              {task.source === 'ai' && (
+                <Button
+                  label="Tạo lại"
+                  variant="secondary"
+                  onPress={() => regenerate.mutate()}
+                  loading={regenerate.isPending}
+                  disabled={busy}
+                  style={{ flex: 1 }}
+                />
+              )}
               <Button
-                label="Tạo lại"
-                variant="secondary"
-                onPress={() => regenerate.mutate()}
-                loading={regenerate.isPending}
+                label="Duyệt"
+                onPress={() => approve.mutate()}
+                loading={approve.isPending}
+                locked={!result.ok || task.status === 'approved'}
                 disabled={busy}
                 style={{ flex: 1 }}
               />
-            )}
-            <Button
-              label="Duyệt"
-              onPress={() => approve.mutate()}
-              loading={approve.isPending}
-              locked={!result.ok || task.status === 'approved'}
-              disabled={busy}
-              style={{ flex: 1 }}
+            </View>
+          )}
+          {!dirty && !result.ok && (
+            <T v="small" color={colors.muted}>
+              {approvalHint(result)}
+            </T>
+          )}
+          {task.source === 'ai' && (
+            <FeedbackLink
+              onSend={(reason) =>
+                AiService.feedback({
+                  parent_id: accountId,
+                  target_type: 'task',
+                  target_id: id,
+                  reason,
+                })
+              }
             />
-          </View>
-        )}
-        {!dirty && !result.ok && (
-          <T v="small" color={colors.muted}>
-            {approvalHint(result)}
-          </T>
-        )}
-        {task.source === 'ai' && (
-          <FeedbackLink
-            onSend={(reason) =>
-              AiService.feedback({
-                parent_id: accountId,
-                target_type: 'task',
-                target_id: id,
-                reason,
-              })
-            }
-          />
-        )}
-      </View>
-
+          )}
+        </View>
+      </SortableScroll>
       <IconPicker
         visible={picker !== null}
         onClose={() => setPicker(null)}
