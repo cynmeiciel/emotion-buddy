@@ -42,13 +42,15 @@ supabase start && supabase db reset    # real local stack (Docker) — the autho
 src/app/(auth)        P0 sign-in/up, P1 consent
 src/app/(parent)      tabs: index=P2 Hôm nay, library=P3, journal=P4, settings=P5;
                       task/[id]=P7, child/[id]=P12, schedule/[id]=P6, observation/[id]=P10,
-                      story/new=P8*, story/[id]=P9*, week=P11*          (* = GĐ2 placeholder with TODO)
-src/app/(child)       index=C1, schedule=C2, task/[id]=C3; stories/story/checkin/calm/game = GĐ2–3 placeholders
+                      story/new=P8, story/[id]=P9, week=P11
+src/app/(child)       index=C1, schedule=C2, task/[id]=C3, stories=C4, story/[id]=C5; checkin/calm/game = GĐ3 placeholders
 src/components        ui.tsx (parent primitives), child/ (ChildFrame, ParentGate, Praise, Bear, ProgressDots),
-                      review.tsx (AiLabel, FlagNotice, SelfCheck, FeedbackLink), IconPicker, AppIcon
-src/lib               supabase.ts, secureStorage.ts, errors.ts, db/ (SQLite + OfflineStore),
+                      review.tsx (AiLabel, FlagNotice, SelfCheck, FeedbackLink), IconPicker, AppIcon,
+                      story/ (StoryPageView, QuestionChoices — shared by C5 and P9 preview; ReminderSection),
+                      week/ (WeekBarChart on react-native-gifted-charts, SummaryCard)
+src/lib               supabase.ts, secureStorage.ts, errors.ts, db/ (SQLite + OfflineStore), stories.ts + week.ts (pure),
                       sync/syncEngine.ts, reminders.ts, account.ts, device.ts (uuid, TTS)
-src/repositories      children, content (schedules/tasks/stories), ai
+src/repositories      children, content (schedules/tasks/stories), ai, week
 src/stores            session, childMode (persisted in expo-sqlite kv-store)
 src/theme/tokens.ts   all colors/type/spacing — no raw hex in screens
 src/config/features.ts  per-phase switches; C1 hides tiles of disabled features
@@ -82,17 +84,29 @@ supabase/functions/_shared/domain   PURE TS shared by app (alias @shared/*) and 
 
 ## State of the code (handoff, 2026-11-30)
 
-Done and verified (typecheck, lint, 26 Jest, 3 Deno tests, 27 SQL checks, Android bundle):
+Done and verified (typecheck, lint, 37 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
+`supabase db reset` on the real local stack):
 - Backend: full schema/RLS/RPCs, seed (demo@emotionbuddy.test / demo123456), all 5 Edge Functions.
 - GĐ1 app: auth + consent, P2, P3, P5, P6, P7 (AI + manual + approval), P12, P10 (offline), C1–C3,
   ParentGate, Praise, SQLite + SyncEngine + reminders service.
+- GĐ2 stories: P8, P9 (Xem như bé n/N, Sửa pages+questions, approve, reminders), C4, C5
+  (questions, Bỏ qua/Dừng, story_read via outbox); `FEATURES.stories = true`. Story flow smoke-tested
+  against `supabase start` + `functions serve` (generate → partial preview refused → CONFLICT on stale
+  revision → approve → reminder_today in snapshot → record_story_read idempotent).
+- GĐ2 week: P11 (week switcher, stats strip, charts by day/slot, AI summary + SummaryCard with
+  evidence + suggestions, unsynced-observation notice); `FEATURES.week = true`. T-22 smoke-tested on
+  the local stack (2 obs → NOT_ENOUGH_DATA, 3 → summary −1 quota, again → cached, no quota).
+  expo-doctor 20/20 (expo-asset added: peer of expo-audio).
 
-Not verified yet: running on a device/emulator, `supabase db reset` on the real stack, Groq output quality.
+Not verified yet: running on a device/emulator (all screens incl. P8/P9/C4/C5), notifications on a real
+device, Groq output quality.
+
+Known gap: T-18 fails with the `mock` provider — an unsafe request ("doạ để bé sợ…") is accepted with no
+flags and uses quota (mock never refuses; WORDS.threat/scary lack "doạ"/"sợ"). Team decision: extend the
+word lists (sync 03 §3.4) and/or make mockLlm refuse on threat words.
 
 Next (in order — see docs/spec/05 §2.3):
 1. Run on Android emulator against `supabase start`; fix runtime issues; walk T-01…T-15.
-2. P8/P9 + C4/C5 (stories) — backend, rules and approval are ready; flip `FEATURES.stories`.
-3. P11 week + summary card (react-native-gifted-charts per report Bảng 59).
-4. Drag-and-drop in P6 (react-native-draggable-flatlist), bottom sheets (@gorhom/bottom-sheet).
-5. GĐ3: C6/C7/C8, PDF export (expo-print + expo-sharing), Lottie bear.
-6. Replace emoji icon placeholders with the licensed set (icons.ts keys stay the same).
+2. Drag-and-drop in P6 (react-native-draggable-flatlist), bottom sheets (@gorhom/bottom-sheet).
+3. GĐ3: C6/C7/C8, PDF export (expo-print + expo-sharing), Lottie bear.
+4. Replace emoji icon placeholders with the licensed set (icons.ts keys stay the same).

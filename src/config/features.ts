@@ -6,9 +6,9 @@ export const FEATURES = {
   // GĐ1
   schedule: true,
   // GĐ2
-  stories: false,
+  stories: true,
   journal: true, // quick observation works offline already
-  week: false,
+  week: true,
   // GĐ3
   checkin: false,
   calm: false,

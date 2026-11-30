@@ -9,6 +9,7 @@ import type {
   Schedule,
   Story,
   StoryQuestion,
+  StoryReminder,
   Task,
 } from '@shared/types.ts';
 import { supabase } from '@/lib/supabase';
@@ -155,7 +156,9 @@ export const StoryRepository = {
       .select(STORY_SELECT)
       .eq('child_id', childId)
       .in('status', statuses)
-      .order('updated_at', { ascending: false });
+      .order('updated_at', { ascending: false })
+      .order('position', { referencedTable: 'story_pages' })
+      .order('position', { referencedTable: 'story_questions' });
     if (error) throw fromPostgrest(error);
     return data as Story[];
   },
@@ -219,5 +222,22 @@ export const StoryRepository = {
       .single();
     if (error) throw fromPostgrest(error);
     return data.id as string;
+  },
+
+  /** Upcoming reminders of one story (all devices; only this device's ones fire here). */
+  async reminders(storyId: string): Promise<StoryReminder[]> {
+    const { data, error } = await supabase
+      .from('story_reminders')
+      .select('id, story_id, event_at, remind_before_min, device_id')
+      .eq('story_id', storyId)
+      .gt('event_at', new Date().toISOString())
+      .order('event_at');
+    if (error) throw fromPostgrest(error);
+    return data as StoryReminder[];
+  },
+
+  async deleteReminder(id: string) {
+    const { error } = await supabase.from('story_reminders').delete().eq('id', id);
+    if (error) throw fromPostgrest(error);
   },
 };

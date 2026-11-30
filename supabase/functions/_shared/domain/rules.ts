@@ -141,6 +141,14 @@ function looksMultiAction(text: string): boolean {
   return parts.length >= 2 && parts.every((p) => countWords(p) >= 2);
 }
 
+/**
+ * P8: a target behavior that joins several actions ("ngồi yên và há miệng") should become
+ * several stories, one behavior each (03 §5.2, UC08 step 2, T-17). Suggestion only.
+ */
+export function looksMultiBehavior(text: string): boolean {
+  return text.trim().length > 0 && looksMultiAction(text);
+}
+
 // ---------- tasks ----------
 
 export interface TaskContent {

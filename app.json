@@ -41,7 +41,8 @@
           "color": "#2F6B62"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true
