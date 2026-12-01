@@ -6,6 +6,7 @@ import {
   slotBars,
   summaryBlocker,
   weekRangeLabel,
+  chartAxis,
 } from '../week';
 
 const stats = {
@@ -47,5 +48,16 @@ describe('week helpers (P11)', () => {
     expect(observationCount(stats)).toBe(6);
     expect(summaryBlocker(2)).toMatch(/ít nhất 3 ghi chép.*đang có 2/);
     expect(summaryBlocker(3)).toBeNull();
+  });
+});
+
+describe('chartAxis', () => {
+  it('uses whole numbers and leaves room above the tallest bar', () => {
+    expect(chartAxis([0, 1, 1])).toEqual({ step: 1, sections: 2, max: 2, labels: ['0', '1', '2'] });
+    expect(chartAxis([]).labels).toEqual(['0', '1', '2']);
+    const big = chartAxis([3, 10]);
+    expect(big.step).toBe(3);
+    expect(big.max).toBeGreaterThan(10);
+    expect(big.labels.every((l) => Number.isInteger(Number(l)))).toBe(true);
   });
 });

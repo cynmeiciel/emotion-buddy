@@ -53,7 +53,9 @@ export function ReminderSection({ story, accountId }: { story: Story; accountId:
           ? { tone: 'info', text: `Đã đặt nhắc cho tình huống lúc ${formatEventAt(eventAt)}.` }
           : {
               tone: 'warn',
-              text: 'Chưa có quyền thông báo nên máy sẽ không nhắc. Vào ngày đó truyện vẫn được đưa lên đầu trong chế độ trẻ.',
+              text: `${
+                r === 'unavailable' ? 'Máy này chưa đặt được thông báo' : 'Chưa có quyền thông báo'
+              } nên máy sẽ không nhắc. Vào ngày đó truyện vẫn được đưa lên đầu trong chế độ trẻ.`,
             },
       );
       await qc.invalidateQueries({ queryKey: ['reminders', story.id] });
@@ -115,7 +117,7 @@ export function ReminderSection({ story, accountId }: { story: Story; accountId:
           setTime(t);
           setMsg(null);
         }}
-        placeholder="07:30"
+        placeholder="Ví dụ: 07:30" // a bare "07:30" read as a filled-in value on a phone
         keyboardType="numbers-and-punctuation"
         maxLength={5}
       />

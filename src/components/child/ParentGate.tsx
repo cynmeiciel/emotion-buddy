@@ -11,10 +11,13 @@ import { LIMITS } from '@shared/constants.ts';
 import { colors, radius, space, touch, type } from '@/theme/tokens';
 import { useChildMode } from '@/stores/childMode';
 
-function newProblem() {
-  const a = 1 + Math.floor(Math.random() * 10);
-  const b = 1 + Math.floor(Math.random() * Math.min(9, LIMITS.parentGateMaxSum - a));
-  return { a, b };
+/** A new sum ≤ parentGateMaxSum; never the same as `prev` (T-11: a wrong answer gets a new one). */
+export function newProblem(prev?: { a: number; b: number }, rand: () => number = Math.random) {
+  for (;;) {
+    const a = 1 + Math.floor(rand() * 10);
+    const b = 1 + Math.floor(rand() * Math.min(9, LIMITS.parentGateMaxSum - a));
+    if (!prev || prev.a !== a || prev.b !== b) return { a, b };
+  }
 }
 
 /** Pure check, unit-tested. */
@@ -68,7 +71,7 @@ function GateBody({ onClose }: { onClose: () => void }) {
         onClose();
         router.replace('/(parent)/(tabs)');
       } else {
-        setProblem(newProblem());
+        setProblem(newProblem(problem));
         setAnswer('');
       }
     }

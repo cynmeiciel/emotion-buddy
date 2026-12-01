@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { Banner, Button, Field, Screen, T } from '@/components/ui';
 import { Bear } from '@/components/child/Bear';
 import { colors, space } from '@/theme/tokens';
+import { authErrorText } from '@/lib/errors';
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
@@ -18,13 +19,13 @@ export default function SignIn() {
     setMsg(null);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (error) setMsg('Email hoặc mật khẩu chưa đúng.');
+    if (error) setMsg(authErrorText(error, 'signIn'));
   };
 
   const reset = async () => {
     if (!email.trim()) return setMsg('Nhập email để nhận liên kết đặt lại mật khẩu.');
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
-    setMsg(error ? 'Chưa gửi được email, thử lại sau.' : 'Đã gửi email đặt lại mật khẩu.');
+    setMsg(error ? authErrorText(error, 'reset') : 'Đã gửi email đặt lại mật khẩu.');
   };
 
   return (

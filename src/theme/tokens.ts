@@ -30,6 +30,8 @@ export const colors = {
   emoAngry: '#E3A49A',
   emoScared: '#B9A6D6',
   white: '#FFFFFF',
+  /** Parent mode only: dims the screen behind a bottom sheet. */
+  scrim: 'rgba(43,45,51,0.4)',
 } as const;
 
 /**

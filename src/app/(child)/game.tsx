@@ -48,11 +48,15 @@ function EmotionGame({ child }: { child: Child }) {
   return (
     <ChildFrame
       child={child}
-      title={PROMPT}
+      title="Trò chơi"
       speakText={`${PROMPT} ${round.options.map(feelingLabel).join(', ')}`}
       primary={{ label: 'Tiếp', icon: 'next', disabled: !isSolved(answer), onPress: next }}
     >
-      <EmotionFace emotion={round.face} size={160} />
+      {/* the whole question in the content area: the one-line title slot cut it off on a phone */}
+      <Text style={[childType('childTitle', scale), { color: colors.ink, textAlign: 'center' }]}>
+        {PROMPT}
+      </Text>
+      <EmotionFace emotion={round.face} size={140} />
       <Choices
         round={round}
         state={answer}

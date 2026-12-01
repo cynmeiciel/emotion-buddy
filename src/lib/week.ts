@@ -61,3 +61,24 @@ export function summaryBlocker(observations: number): string | null {
     ? `Cần ít nhất ${min} ghi chép trong tuần để tóm tắt (đang có ${observations})`
     : null;
 }
+
+/**
+ * Integer y-axis for the week charts: ≤ 5 sections, whole-number steps, and always one empty
+ * section above the tallest bar so its value label is not cut off (seen on a phone).
+ */
+export function chartAxis(values: readonly number[]): {
+  step: number;
+  sections: number;
+  max: number;
+  labels: string[];
+} {
+  const top = Math.max(1, ...values);
+  const step = Math.max(1, Math.ceil(top / 4));
+  const sections = Math.ceil(top / step) + 1;
+  return {
+    step,
+    sections,
+    max: step * sections,
+    labels: Array.from({ length: sections + 1 }, (_, i) => String(i * step)),
+  };
+}

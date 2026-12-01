@@ -9,7 +9,6 @@ import { Lexend_400Regular } from '@expo-google-fonts/lexend/400Regular';
 import { Lexend_500Medium } from '@expo-google-fonts/lexend/500Medium';
 import { Lexend_600SemiBold } from '@expo-google-fonts/lexend/600SemiBold';
 import { useFonts } from 'expo-font';
-import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { SplashScreen, Stack } from 'expo-router';
 import { useEffect } from 'react';
@@ -45,26 +44,24 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <BottomSheetModalProvider>
-            <StatusBar style="dark" />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.bg },
-                animation: 'fade',
-              }}
-            >
-              <Stack.Protected guard={!signedIn}>
-                <Stack.Screen name="(auth)" />
-              </Stack.Protected>
-              <Stack.Protected guard={signedIn && childActive}>
-                <Stack.Screen name="(child)" options={{ gestureEnabled: false }} />
-              </Stack.Protected>
-              <Stack.Protected guard={signedIn && !childActive}>
-                <Stack.Screen name="(parent)" />
-              </Stack.Protected>
-            </Stack>
-          </BottomSheetModalProvider>
+          <StatusBar style="dark" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.bg },
+              animation: 'fade',
+            }}
+          >
+            <Stack.Protected guard={!signedIn}>
+              <Stack.Screen name="(auth)" />
+            </Stack.Protected>
+            <Stack.Protected guard={signedIn && childActive}>
+              <Stack.Screen name="(child)" options={{ gestureEnabled: false }} />
+            </Stack.Protected>
+            <Stack.Protected guard={signedIn && !childActive}>
+              <Stack.Screen name="(parent)" />
+            </Stack.Protected>
+          </Stack>
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

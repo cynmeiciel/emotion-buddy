@@ -44,25 +44,24 @@ export interface ReminderInput {
 export async function schedule(
   accountId: string,
   r: ReminderInput,
-): Promise<'scheduled' | 'no_permission' | 'past'> {
+): Promise<'scheduled' | 'no_permission' | 'unavailable' | 'past'> {
   const fireAt = new Date(r.eventAt.getTime() - r.remindBeforeMin * 60_000);
   const db = await getDb();
   await cancel(accountId, r.reminderId);
   if (fireAt.getTime() <= Date.now()) return 'past';
   let notificationId: string | null = null;
-  const granted = await ensurePermission();
-  if (granted) {
-    notificationId = await Notifications.scheduleNotificationAsync({
-      content: {
-        title: 'Đến giờ đọc truyện cùng bé',
-        body: `Đọc "${r.storyTitle}" trước khi đi nhé.`,
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: fireAt,
-        channelId: CHANNEL,
-      },
-    });
+  let granted = false;
+  let unavailable = false;
+  try {
+    granted = await ensurePermission();
+    if (granted) notificationId = await scheduleLocal(r.storyTitle, fireAt);
+  } catch (e) {
+    // The reminder row is already saved on the server; a phone that cannot schedule local
+    // notifications (Expo Go limits, OEM restrictions) must not turn that into an error. The story
+    // is still pinned in C4 on the day (FR-22).
+    console.warn('[reminders] local notification unavailable:', e instanceof Error ? e.message : e);
+    granted = false;
+    unavailable = true;
   }
   await db.runAsync(
     `INSERT INTO local_reminders (reminder_id, account_id, notification_id, fire_at) VALUES (?, ?, ?, ?)
@@ -72,7 +71,21 @@ export async function schedule(
     notificationId,
     fireAt.toISOString(),
   );
-  return granted ? 'scheduled' : 'no_permission';
+  return granted ? 'scheduled' : unavailable ? 'unavailable' : 'no_permission';
+}
+
+async function scheduleLocal(storyTitle: string, fireAt: Date): Promise<string> {
+  return Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'Đến giờ đọc truyện cùng bé',
+      body: `Đọc "${storyTitle}" trước khi đi nhé.`,
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: fireAt,
+      channelId: CHANNEL,
+    },
+  });
 }
 
 export async function cancel(accountId: string, reminderId: string): Promise<void> {

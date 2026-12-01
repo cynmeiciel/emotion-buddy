@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Banner, Button, Field, Screen } from '@/components/ui';
+import { authErrorText } from '@/lib/errors';
 
 export default function SignUp() {
   const [email, setEmail] = useState('');
@@ -14,12 +15,7 @@ export default function SignUp() {
     setMsg(null);
     const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
     setBusy(false);
-    if (error)
-      return setMsg(
-        error.message.includes('password')
-          ? 'Mật khẩu cần ít nhất 6 ký tự.'
-          : 'Chưa tạo được tài khoản, thử lại sau.',
-      );
+    if (error) return setMsg(authErrorText(error, 'signUp'));
     if (!data.session) setMsg('Kiểm tra email để xác nhận tài khoản, rồi đăng nhập.');
     // with a session the root guard moves to the consent screen (P1)
   };

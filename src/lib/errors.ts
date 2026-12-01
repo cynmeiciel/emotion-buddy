@@ -2,7 +2,7 @@
  * One error type for the UI. RPCs raise 'CODE: message'; Edge Functions return
  * { error: { code, message, details } } with the HTTP status from Bảng 44.
  */
-import { FunctionsHttpError } from '@supabase/supabase-js';
+import { type AuthError, FunctionsHttpError, isAuthApiError } from '@supabase/supabase-js';
 import type { ApiErrorCode } from '@shared/types.ts';
 
 export class AppError extends Error {
@@ -74,4 +74,27 @@ export function errorText(e: unknown): string {
     }
   }
   return 'Có lỗi xảy ra, vui lòng thử lại';
+}
+
+/**
+ * P0 messages. A network problem must never read as a wrong password (found on a real phone: with
+ * the server unreachable the parent was told the password was wrong).
+ */
+export function authErrorText(e: AuthError, action: 'signIn' | 'signUp' | 'reset'): string {
+  // network failures are AuthRetryableFetchError (not an AuthApiError); 5xx = server trouble
+  const api = isAuthApiError(e) && (e.status ?? 0) < 500 ? e : null;
+  if (!api) return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+  e = api;
+  if (action === 'signIn')
+    return e.code === 'email_not_confirmed'
+      ? 'Email chưa được xác nhận. Mở thư xác nhận rồi đăng nhập lại.'
+      : 'Email hoặc mật khẩu chưa đúng.';
+  if (action === 'signUp') {
+    if (e.code === 'weak_password' || /password/i.test(e.message))
+      return 'Mật khẩu cần ít nhất 6 ký tự.';
+    if (e.code === 'user_already_exists' || e.code === 'email_exists')
+      return 'Email này đã có tài khoản. Hãy đăng nhập.';
+    return 'Chưa tạo được tài khoản, thử lại sau.';
+  }
+  return 'Chưa gửi được email, thử lại sau.';
 }

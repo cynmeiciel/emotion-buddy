@@ -1,22 +1,31 @@
-// Hold-and-drag reordering for parent screens (US-02 "kéo thả đổi thứ tự", report Bảng 59:
-// react-native-draggable-flatlist). The only file that imports the library, so it can be swapped
-// here if it misbehaves on a device (it predates gesture-handler 3).
+// Hold-and-drag reordering for parent screens (US-02 "kéo thả đổi thứ tự"). The only file that
+// imports the drag library, so it can be swapped here.
 //
-// Use inside <SortableScroll> (a scroll container the list can share its gesture with), so the
-// rest of the screen scrolls together with the list. Each row gets a drag handle: long-press it
-// to drag; TalkBack users get "Lên"/"Xuống" actions on the same handle instead.
-import type { ReactNode } from 'react';
+// Library: react-native-reorderable-list. The report (Bảng 59) named react-native-draggable-flatlist,
+// but on a real phone (Android 16, gesture-handler 3, Reanimated 4) that one threw during render and
+// pushed rows off screen; reorderable-list is maintained and uses the Gesture API that
+// gesture-handler 3 still supports.
+//
+// Use inside <SortableScroll> so the rest of the screen scrolls together with the list. Each row gets
+// a drag handle: long-press it to drag; TalkBack users get "Lên"/"Xuống" actions on the same handle.
+import { useCallback, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import {
-  NestableDraggableFlatList,
-  NestableScrollContainer,
-  type RenderItemParams,
-} from 'react-native-draggable-flatlist';
+  NestedReorderableList,
+  reorderItems,
+  ScrollViewContainer,
+  useIsActive,
+  useReorderableDrag,
+  type ReorderableListReorderEvent,
+} from 'react-native-reorderable-list';
 import Svg, { Circle } from 'react-native-svg';
 import { moveItem } from '@/lib/order';
 import { colors, radius, selected, touch } from '@/theme/tokens';
 
-export const SortableScroll = NestableScrollContainer;
+export const SortableScroll = ScrollViewContainer;
+
+// no scaling or fading while dragging; the lifted row is shown with the selected token instead
+const STILL = { opacity: 1, transform: [] };
 
 export function SortableList<T>({
   data,
@@ -35,55 +44,78 @@ export function SortableList<T>({
   itemName: (item: T, index: number) => string;
   gap?: number;
 }) {
-  const render = ({ item, getIndex, drag, isActive }: RenderItemParams<T>) => {
-    const i = getIndex() ?? 0;
-    const handle = (
-      <Pressable
-        accessibilityRole="adjustable"
-        accessibilityLabel={`Đổi thứ tự ${itemName(item, i)}`}
-        accessibilityHint="Giữ rồi kéo để đổi thứ tự"
-        accessibilityActions={[
-          { name: 'increment', label: 'Xuống' },
-          { name: 'decrement', label: 'Lên' },
-        ]}
-        onAccessibilityAction={(e) => {
-          const to = e.nativeEvent.actionName === 'decrement' ? i - 1 : i + 1;
-          onReorder(moveItem(data, i, to));
-        }}
-        onLongPress={drag}
-        delayLongPress={200}
-        disabled={isActive}
-        style={{
-          width: touch.parentMin,
-          height: touch.parentMin,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Grip />
-      </Pressable>
-    );
-    return (
-      <View
-        style={[
-          { marginBottom: gap, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent' },
-          // the lifted row uses the selected token, no scaling or shadow animation
-          isActive && selected,
-        ]}
-      >
-        {renderItem(item, i, handle)}
-      </View>
-    );
-  };
-
+  const handleReorder = useCallback(
+    ({ from, to }: ReorderableListReorderEvent) => onReorder(reorderItems(data, from, to)),
+    [data, onReorder],
+  );
   return (
-    <NestableDraggableFlatList
+    <NestedReorderableList
       data={data}
       keyExtractor={keyOf}
-      renderItem={render}
-      onDragEnd={({ data: next }) => onReorder(next)}
-      activationDistance={8}
+      onReorder={handleReorder}
+      cellAnimations={STILL}
+      shouldUpdateActiveItem
+      // the outer SortableScroll scrolls; the nested list itself must not (VirtualizedList warning)
+      scrollEnabled={false}
+      renderItem={({ item, index }) => (
+        <Row
+          gap={gap}
+          label={`Đổi thứ tự ${itemName(item, index)}`}
+          onMove={(delta) => onReorder(moveItem(data, index, index + delta))}
+          render={(handle) => renderItem(item, index, handle)}
+        />
+      )}
     />
+  );
+}
+
+/** A list cell: hooks of the library only work inside the item component. */
+function Row({
+  gap,
+  label,
+  onMove,
+  render,
+}: {
+  gap: number;
+  label: string;
+  /** -1 = up, +1 = down (TalkBack actions) */
+  onMove: (delta: -1 | 1) => void;
+  render: (handle: ReactNode) => ReactNode;
+}) {
+  const drag = useReorderableDrag();
+  const active = useIsActive();
+  const handle = (
+    <Pressable
+      accessibilityRole="adjustable"
+      accessibilityLabel={label}
+      accessibilityHint="Giữ rồi kéo để đổi thứ tự"
+      accessibilityActions={[
+        { name: 'increment', label: 'Xuống' },
+        { name: 'decrement', label: 'Lên' },
+      ]}
+      onAccessibilityAction={(e) => onMove(e.nativeEvent.actionName === 'decrement' ? -1 : 1)}
+      onLongPress={drag}
+      delayLongPress={200}
+      disabled={active}
+      style={{
+        width: touch.parentMin,
+        height: touch.parentMin,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Grip />
+    </Pressable>
+  );
+  return (
+    <View
+      style={[
+        { marginBottom: gap, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent' },
+        active && selected,
+      ]}
+    >
+      {render(handle)}
+    </View>
   );
 }
 

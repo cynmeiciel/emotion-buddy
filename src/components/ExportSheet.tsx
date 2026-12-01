@@ -2,24 +2,21 @@
 // the journal by week, optionally with the AI weekly summary; "File gồm …" says what goes in.
 // "Xem trước" opens the system print preview; "Chia sẻ PDF" creates the file and opens the Android
 // share sheet. Nothing is sent automatically. Opened from P3 (Thư viện) and P4 (Nhật ký); render it
-// only while open — it presents itself on mount and calls onClose when dismissed.
-import {
-  BottomSheetBackdrop,
-  type BottomSheetBackdropProps,
-  BottomSheetModal,
-  BottomSheetScrollView,
-} from '@gorhom/bottom-sheet';
+// only while open (fresh state each time); it calls onClose when closed (Back, tap outside).
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { localDate } from '@shared/dates.ts';
 import type { Child, Schedule } from '@shared/types.ts';
 import { ScheduleRepository, StoryRepository, TaskRepository } from '@/repositories/content';
 import { loadJournal } from '@/lib/pdf/build';
-import { previewPdf, sharePdf } from '@/lib/pdf/exporter';
+import { sharePdf } from '@/lib/pdf/exporter';
+import { AppError, errorText } from '@/lib/errors';
 import { contentsLine, renderExport } from '@/lib/pdf/templates';
 import { useSession } from '@/stores/session';
-import { colors, radius, space } from '@/theme/tokens';
+import { colors, space } from '@/theme/tokens';
+import { PdfPreview } from './PdfPreview';
+import { Sheet } from './Sheet';
 import { Banner, Button, Chips, Segmented, T } from './ui';
 
 export type ExportKind = 'schedule' | 'task' | 'story' | 'journal';
@@ -40,27 +37,14 @@ export function ExportSheet({
   initialKind?: ExportKind;
   onClose: () => void;
 }) {
-  const ref = useRef<BottomSheetModal>(null);
   const accountId = useSession((s) => s.session?.user.id)!;
   const [kinds, setKinds] = useState<ExportKind[]>(initialKind ? [initialKind] : []);
   const [ids, setIds] = useState<string[]>([]);
   const [weeks, setWeeks] = useState<1 | 2 | 4>(1);
   const [withSummary, setWithSummary] = useState(false);
   const [busy, setBusy] = useState<'preview' | 'share' | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: 'warn' | 'info'; text: string } | null>(null);
-
-  // mounted only while open (fresh state each time); present on mount
-  useEffect(() => {
-    ref.current?.present();
-  }, []);
-
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      ref.current?.dismiss();
-      return true;
-    });
-    return () => sub.remove();
-  }, []);
 
   const has = (k: ExportKind) => kinds.includes(k);
   const schedules = useQuery({
@@ -125,11 +109,19 @@ export function ExportSheet({
         },
         journal,
       );
-      if (mode === 'preview') await previewPdf(html);
+      if (mode === 'preview') setPreview(html);
       else if ((await sharePdf(html)) === 'no_share_app')
         setMsg({ tone: 'warn', text: 'Máy chưa có ứng dụng nào để nhận file PDF.' });
-    } catch {
-      setMsg({ tone: 'warn', text: 'Chưa tạo được PDF. Kiểm tra kết nối mạng rồi thử lại.' });
+    } catch (e) {
+      // only a failed data load is a network problem; a file/share failure is not
+      console.warn('[export] failed:', e instanceof Error ? e.message : e);
+      setMsg({
+        tone: 'warn',
+        text:
+          e instanceof AppError
+            ? errorText(e)
+            : 'Chưa tạo được file PDF trên máy này. Hãy thử lại.',
+      });
     } finally {
       setBusy(null);
     }
@@ -159,17 +151,11 @@ export function ExportSheet({
     );
 
   return (
-    <BottomSheetModal
-      ref={ref}
-      snapPoints={['90%']}
-      enableDynamicSizing={false}
-      onDismiss={onClose}
-      backdropComponent={Backdrop}
-      backgroundStyle={{ backgroundColor: colors.bg, borderRadius: radius.lg }}
-      handleIndicatorStyle={{ backgroundColor: colors.line, width: 40 }}
-      style={{ shadowColor: colors.ink, shadowOpacity: 0.12, shadowRadius: 12, elevation: 8 }}
-    >
-      <BottomSheetScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
+    <Sheet visible onClose={onClose}>
+      <ScrollView
+        contentContainerStyle={{ padding: space.lg, gap: space.lg }}
+        keyboardShouldPersistTaps="handled"
+      >
         <T v="h1">Xuất PDF · {child.nickname}</T>
         <Chips
           label="Nội dung"
@@ -256,11 +242,8 @@ export function ExportSheet({
             style={{ flex: 1 }}
           />
         </View>
-      </BottomSheetScrollView>
-    </BottomSheetModal>
+      </ScrollView>
+      {preview && <PdfPreview html={preview} onClose={() => setPreview(null)} />}
+    </Sheet>
   );
-}
-
-function Backdrop(props: BottomSheetBackdropProps) {
-  return <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} />;
 }

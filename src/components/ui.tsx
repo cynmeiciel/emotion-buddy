@@ -128,8 +128,9 @@ export function Button({
   style?: ViewStyle;
 }) {
   const off = disabled || loading || locked;
+  // every variant must look disabled when it is (a disabled "Tự viết" looked tappable on a phone)
   const bg =
-    off && variant === 'primary'
+    off && (variant === 'primary' || variant === 'danger')
       ? colors.primarySoft
       : {
           primary: colors.primary,
@@ -137,15 +138,14 @@ export function Button({
           danger: colors.danger,
           ghost: 'transparent',
         }[variant];
-  const fg =
-    off && variant === 'primary'
-      ? colors.muted
-      : {
-          primary: colors.white,
-          secondary: colors.ink,
-          danger: colors.white,
-          ghost: colors.primary,
-        }[variant];
+  const fg = off
+    ? colors.muted
+    : {
+        primary: colors.white,
+        secondary: colors.ink,
+        danger: colors.white,
+        ghost: colors.primary,
+      }[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -346,6 +346,3 @@ const s = StyleSheet.create({
   },
   banner: { borderRadius: radius.md, padding: space.md },
 });
-
-/** Same look as Field's input, for inputs that must be another component (bottom sheet). */
-export const inputStyle = s.input;

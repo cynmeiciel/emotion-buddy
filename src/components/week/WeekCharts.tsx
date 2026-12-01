@@ -2,16 +2,14 @@
 // No animation (calm parent UI too), integer axis, and a text alternative for screen readers.
 import { useWindowDimensions, View } from 'react-native';
 import { BarChart } from 'react-native-gifted-charts';
-import { barsSummary, type Bar } from '@/lib/week';
+import { barsSummary, chartAxis, type Bar } from '@/lib/week';
 import { T } from '@/components/ui';
 import { colors, space, type } from '@/theme/tokens';
 
 export function WeekBarChart({ title, bars }: { title: string; bars: Bar[] }) {
   const { width } = useWindowDimensions();
   const chartWidth = width - space.lg * 2 - 40; // screen padding + y-axis labels
-  const max = Math.max(1, ...bars.map((b) => b.value));
-  const sections = Math.min(max, 4);
-  const step = Math.ceil(max / sections);
+  const axis = chartAxis(bars.map((b) => b.value));
   const slot = chartWidth / bars.length;
   const barWidth = Math.min(36, slot * 0.55);
 
@@ -30,9 +28,10 @@ export function WeekBarChart({ title, bars }: { title: string; bars: Bar[] }) {
         spacing={slot - barWidth}
         initialSpacing={(slot - barWidth) / 2}
         endSpacing={0}
-        maxValue={step * sections}
-        noOfSections={sections}
-        stepValue={step}
+        maxValue={axis.max}
+        noOfSections={axis.sections}
+        stepValue={axis.step}
+        yAxisLabelTexts={axis.labels}
         frontColor={colors.primary}
         barBorderRadius={4}
         showValuesAsTopLabel
