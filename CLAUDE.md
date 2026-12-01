@@ -36,6 +36,20 @@ cd supabase/functions/_shared && npx deno@2 test --allow-env ai.test.ts
 supabase start && supabase db reset    # real local stack (Docker) — the authoritative DB test
 ```
 
+Release APK (local build; JDK 21 + Android SDK live in ~/Android, `android/` and `dist/` are gitignored):
+
+```bash
+export JAVA_HOME=~/Android/jdk-21 ANDROID_HOME=~/Android/Sdk
+# export the two EXPO_PUBLIC_SUPABASE_* values of the cloud project in the shell: they beat every .env
+# file (a .env.local pointing at the local stack otherwise ends up inside the APK)
+npx expo prebuild --platform android --no-install
+cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+# → android/app/build/outputs/apk/release/app-release.apk (debug-signed; ~57 MB)
+```
+
+Cloud project (team): migrations + 5 Edge Functions deployed 2026-12-01 with `supabase db push --remote`
+and `supabase functions deploy`; LLM_PROVIDER unset = mock; no seed (no demo account in the cloud).
+
 ## Layout
 
 ```
@@ -46,8 +60,9 @@ src/app/(parent)      tabs: index=P2 Hôm nay, library=P3, journal=P4, settings=
 src/app/(child)       index=C1, schedule=C2, task/[id]=C3, stories=C4, story/[id]=C5, checkin=C6, calm=C7, game=C8
 src/components        ui.tsx (parent primitives), child/ (ChildFrame, ParentGate, Praise, Bear, ProgressDots, QuietActions, EmotionFace),
                       calm/ (Breathe, Bubbles, SoundButton),
-                      review.tsx (AiLabel, FlagNotice, SelfCheck, FeedbackLink), IconPicker + ExportSheet (bottom sheets), AppIcon,
-                      SortableList (the only importer of react-native-draggable-flatlist),
+                      review.tsx (AiLabel, FlagNotice, SelfCheck, FeedbackLink), Sheet (RN Modal bottom sheet) used by
+                      IconPicker + ExportSheet, PdfPreview (WebView), AppIcon,
+                      SortableList (the only importer of react-native-reorderable-list),
                       story/ (StoryPageView, QuestionChoices — shared by C5 and P9 preview; ReminderSection),
                       week/ (WeekBarChart on react-native-gifted-charts, SummaryCard)
 src/lib               supabase.ts, secureStorage.ts, errors.ts, db/ (SQLite + OfflineStore), stories.ts + week.ts + feelings.ts + order.ts + calmSounds.ts + observations.ts (pure),
@@ -88,7 +103,7 @@ supabase/functions/_shared/domain   PURE TS shared by app (alias @shared/*) and 
 
 ## State of the code (handoff, 2026-11-30)
 
-Done and verified (typecheck, lint, 66 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
+Done and verified (typecheck, lint, 72 Jest, 3 Deno tests, 27 SQL checks, Android bundle,
 `supabase db reset` on the real local stack):
 - Backend: full schema/RLS/RPCs, seed (demo@emotionbuddy.test / demo123456), all 5 Edge Functions.
 - GĐ1 app: auth + consent, P2, P3, P5, P6, P7 (AI + manual + approval), P12, P10 (offline), C1–C3,
@@ -113,21 +128,33 @@ Done and verified (typecheck, lint, 66 Jest, 3 Deno tests, 27 SQL checks, Androi
 - PDF export (FEATURES.pdf = true): ExportSheet from P3 header and P4; approved schedules/tasks/
   stories and/or the journal by week (1/2/4), AI summary only if ticked (labelled reference-only),
   AI content labelled "AI soạn, phụ huynh đã duyệt", nickname only, no nickname in the file name.
-  Xem trước = system print preview; Chia sẻ = expo-print → cache/exports → share sheet; old exports
-  deleted on the next export and on sign-out/account deletion. Templates checked by rendering seed
-  data through headless Chromium (Vietnamese + emoji OK); not yet printed by Android's WebView.
+  Xem trước = in-app WebView of the same HTML (the system print preview needs the OS Print service,
+  off on the test phone); Chia sẻ = expo-print base64 → our own file in cache/exports → share sheet
+  (Expo Go refused moving/sharing the printed file); old exports deleted on the next export and on
+  sign-out/account deletion.
 - Bear: drawn SVG poses idle/hello/praise; team-made Lottie built from the same geometry
   (bearLottie.ts) plays once per motion_level (off static, reduced praise only, normal hello+praise),
   ends on the static pose; checked frame by frame with lottie-web. Breathing stays in Reanimated.
 - Drag-and-drop in P6 (items), P7 (steps) and P9 (pages): hold the grip to reorder (SortableList
   inside SortableScroll), TalkBack Lên/Xuống actions on the grip; rows without ids keep a parallel
-  client-key array (applyKeyOrder) so `dirty` stays a content diff; IconPicker is a @gorhom/bottom-sheet modal (Back closes it, 04 A7), same props.
+  client-key array (applyKeyOrder) so `dirty` stays a content diff.
   reanimated/worklets pinned to the SDK versions (4.7.1 / 0.13.0) — a caret let npm pull 4.8.
 
-Not verified yet: the drawn icons/bear on a real screen; running on a device/emulator (all screens incl. P8/P9/C4/C5), notifications on a real
-device, Groq output quality. Drag-and-drop and the sheet are only typechecked/bundled:
-draggable-flatlist 4.0.3 (last release 2025-05) predates gesture-handler 3; if dragging fails on a
-device, swap the library inside SortableList.tsx only (react-native-reorderable-list is maintained).
+Run on a real phone (Vivo iQOO Z9 Turbo, Android 16, Expo Go 58, `adb reverse` to the local stack,
+2026-11-30/12-01): P0, P2 (+ apply template, T-03), P6 drag + icon sheet, C1–C8 (T-10 Back + reopen,
+T-11 gate, C2/C3 full run, C5 questions, C6 check-in, C7 breathing/bubbles/sound, C8 game), outbox
+sync on reopen (T-14), P8 + T-18 at the input, P9 preview/approve/reminders, P11 charts + summary,
+PDF preview + share sheet, P12 GĐ3 settings. Fixed on the device:
+- Report Bảng 59 libraries replaced: react-native-draggable-flatlist threw in render (gesture-handler 3)
+  → react-native-reorderable-list; @gorhom/bottom-sheet never opened on the first present() and then
+  held Back → own Sheet on RN Modal. Tell the team (report text still names the old two).
+- P0 said "wrong password" for a network failure (authErrorText); disabled secondary/ghost buttons
+  looked enabled (ui.tsx); C8 question cut off in the title slot; week chart "1.0" axis + clipped labels
+  (chartAxis); reminder time placeholder looked like a value; a local-notification failure reported the
+  saved reminder as an error (now 'unavailable', Expo Go rejects notification channels); ParentGate
+  could repeat the same sum after a wrong answer.
+Not verified yet: local notifications (Expo Go cannot create a channel → needs a development build),
+TTS voice, T-13 in airplane mode (not toggled on the owner's phone), T-15 two devices, Groq output.
 
 T-18 (unsafe request): `unsafeRequest` in rules.ts (WORDS.harmfulRequest, narrower than `threat`) stops
 the request in P7/P8 at the input and in breakdown-task/generate-story before quota is reserved; mock
@@ -135,6 +162,7 @@ refuses on the same list; "doạ"/"dọa" added to `threat`; matching is NFC-nor
 the local stack (INVALID_INPUT, no quota, nothing saved; an everyday request still costs 1). 03 §3.4 synced.
 
 Next (in order — see docs/spec/05 §2.3):
-1. Run on Android emulator against `supabase start`; fix runtime issues; walk T-01…T-15.
-2. New icons: draw them in src/lib/iconArt.ts to its style guide (set approved by the team on
+1. Development build (`npx expo run:android` or EAS) to test notifications (T-20), then T-13/T-15.
+2. Update report Bảng 59 (drag + sheet libraries) with the team.
+3. New icons: draw them in src/lib/iconArt.ts to its style guide (set approved by the team on
    2026-11-30); a test fails if a catalog key has no drawing. icons.ts keys never change.
